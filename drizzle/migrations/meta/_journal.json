@@ -64,6 +64,13 @@
       "when": 1798168445192,
       "tag": "0008_consume_ai_quota_global_200_owner_ceiling",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798170945356,
+      "tag": "0009_ai_usage_keep_deleted_and_server_only_quota",
+      "breakpoints": true
     }
   ]
 }

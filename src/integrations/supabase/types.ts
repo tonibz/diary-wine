@@ -19,20 +19,20 @@ export type Database = {
           created_at: string
           id: string
           kind: string
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           kind: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           kind?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -967,7 +967,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      consume_ai_quota: { Args: { _kind: string }; Returns: Json }
+      consume_ai_quota: {
+        Args: { _kind: string; _user_id: string }
+        Returns: Json
+      }
       find_wine_match: {
         Args: { _name: string; _producer: string }
         Returns: {
