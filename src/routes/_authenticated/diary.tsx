@@ -10,11 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { StarRating } from "@/components/StarRating";
 import { Wine, Search, ScrollText, ChevronRight } from "lucide-react";
 import { formatDateShort } from "@/lib/format";
-import { wineTypeLabel } from "@/lib/wine-type";
+import { wineTypeOptions } from "@/lib/wine-type";
+import { countryName } from "@/lib/country-name";
 import { i18next } from "@/i18n";
 
 type Entry = {
   id: string;
+  created_at: string;
   photo_url: string | null;
   rating: number | null;
   tasted_on: string;
@@ -27,12 +29,25 @@ type Entry = {
       id: string;
       name: string;
       producer: string | null;
+      appellation: string | null;
+      region: string | null;
+      country: string | null;
       wine_type: string | null;
+      grapes: string[] | null;
     } | null;
   } | null;
   display_photo: string | null;
 };
 
+type SortBy = "tasted" | "created" | "rating";
+
+function foldSearch(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function descending(a: string, b: string): number {
+  return a === b ? 0 : a < b ? 1 : -1;
+}
 
 export const Route = createFileRoute("/_authenticated/diary")({
   head: () => ({
@@ -52,13 +67,14 @@ function DiaryPage() {
   const [q, setQ] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [minRating, setMinRating] = useState<string>("0");
+  const [sortBy, setSortBy] = useState<SortBy>("tasted");
 
   const { data: entries, error, loading, reload } = useAsyncData("/diary", async () => {
     // Wishlist items (status 'interested') never appear in the diary.
     const { data, error: readError } = await supabase
       .from("entries")
       .select(
-        "id, photo_url, rating, tasted_on, place, company, vintage_row:wine_vintages(id, vintage, wine:wines(id, name, producer, wine_type))",
+        "id, created_at, photo_url, rating, tasted_on, place, company, vintage_row:wine_vintages(id, vintage, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes))",
       )
       .eq("status", "tasted")
       .order("created_at", { ascending: false });
@@ -74,17 +90,36 @@ function DiaryPage() {
 
   const filtered = useMemo(() => {
     if (!entries) return null;
-    const ql = q.trim().toLowerCase();
-    return entries.filter((e) => {
-      if (typeFilter !== "all" && e.vintage_row?.wine?.wine_type !== typeFilter) return false;
+    const queryWords = foldSearch(q).trim().split(/\s+/).filter(Boolean);
+    const rows = entries.filter((e) => {
+      const wine = e.vintage_row?.wine;
+      if (typeFilter !== "all" && wine?.wine_type !== typeFilter) return false;
       if (Number(minRating) > 0 && (e.rating ?? 0) < Number(minRating)) return false;
-      if (ql) {
-        const hay = `${e.vintage_row?.wine?.name ?? ""} ${e.vintage_row?.wine?.producer ?? ""} ${e.place ?? ""}`.toLowerCase();
-        if (!hay.includes(ql)) return false;
+      if (queryWords.length) {
+        const country = wine?.country ?? "";
+        const hay = foldSearch([
+          wine?.name,
+          wine?.producer,
+          wine?.appellation,
+          wine?.region,
+          country,
+          countryName(country, t),
+          ...(wine?.grapes ?? []),
+          e.place,
+        ].filter(Boolean).join(" "));
+        if (!queryWords.every((word) => hay.includes(word))) return false;
       }
       return true;
     });
-  }, [entries, q, typeFilter, minRating]);
+    return rows.sort((a, b) => {
+      if (sortBy === "created") return descending(a.created_at, b.created_at);
+      if (sortBy === "rating") {
+        const ratingDiff = (b.rating ?? -1) - (a.rating ?? -1);
+        return ratingDiff || descending(a.tasted_on, b.tasted_on);
+      }
+      return descending(a.tasted_on, b.tasted_on) || descending(a.created_at, b.created_at);
+    });
+  }, [entries, q, typeFilter, minRating, sortBy, t]);
 
   return (
     <div className="px-5 pt-8 pb-8">
@@ -117,28 +152,39 @@ function DiaryPage() {
             className="pl-9 bg-card"
           />
         </div>
-        <div className="flex gap-2">
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="bg-card"><SelectValue placeholder={t("diary.allTypes")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("diary.allTypes")}</SelectItem>
-              <SelectItem value="red">{wineTypeLabel("red")}</SelectItem>
-              <SelectItem value="white">{wineTypeLabel("white")}</SelectItem>
-              <SelectItem value="rose">{wineTypeLabel("rose")}</SelectItem>
-              <SelectItem value="sparkling">{wineTypeLabel("sparkling")}</SelectItem>
-              <SelectItem value="dessert">{wineTypeLabel("dessert")}</SelectItem>
-              <SelectItem value="fortified">{wineTypeLabel("fortified")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={minRating} onValueChange={setMinRating}>
-            <SelectTrigger className="bg-card"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">{t("diary.anyRating")}</SelectItem>
-              <SelectItem value="3">{t("diary.ratingAtLeast", { count: 3 })}</SelectItem>
-              <SelectItem value="4">{t("diary.ratingAtLeast", { count: 4 })}</SelectItem>
-              <SelectItem value="5">{t("diary.ratingOnly", { count: 5 })}</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-0 flex-1 basis-32">
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger className="bg-card"><SelectValue placeholder={t("diary.allTypes")} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("diary.allTypes")}</SelectItem>
+                {wineTypeOptions().map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0 flex-1 basis-32">
+            <Select value={minRating} onValueChange={setMinRating}>
+              <SelectTrigger className="bg-card"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">{t("diary.anyRating")}</SelectItem>
+                <SelectItem value="3">{t("diary.ratingAtLeast", { count: 3 })}</SelectItem>
+                <SelectItem value="4">{t("diary.ratingAtLeast", { count: 4 })}</SelectItem>
+                <SelectItem value="5">{t("diary.ratingOnly", { count: 5 })}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0 flex-1 basis-32">
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
+              <SelectTrigger aria-label={t("diary.sortBy")} className="bg-card"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tasted">{t("diary.sort.tasted")}</SelectItem>
+                <SelectItem value="created">{t("diary.sort.created")}</SelectItem>
+                <SelectItem value="rating">{t("diary.sort.rating")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 

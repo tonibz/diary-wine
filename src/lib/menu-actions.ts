@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { findOrCreateVintage, logAlias, logDecision } from "@/lib/wine-match";
 import type { MenuItemRow } from "@/lib/menu-match";
 import { markRecommendationActedOn } from "@/lib/menu-recommend";
+import { format } from "date-fns";
 
 /**
  * The only two paths from a menu into the diary, both explicitly chosen by the
@@ -88,7 +89,7 @@ export async function addMenuItemAsTasted(
       user_id: userId,
       wine_vintage_id: vintageId,
       status: "tasted" as never,
-      tasted_on: new Date().toISOString().slice(0, 10),
+      tasted_on: format(new Date(), "yyyy-MM-dd"),
       place: restaurantName,
       price_paid: item.price,
       price_currency: item.currency,

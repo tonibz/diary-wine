@@ -49,9 +49,15 @@
     "subtitle": "Every bottle, in your own words.",
     "scanMenu": "Scan a menu",
     "scanMenuHint": "Handed a long wine list? I'll tell you what you already know.",
-    "searchPlaceholder": "Search name, producer, place…",
+    "searchPlaceholder": "Search wine, region, grape, place…",
     "allTypes": "All types",
     "anyRating": "Any rating",
+    "sortBy": "Sort by",
+    "sort": {
+      "tasted": "Tasting date",
+      "created": "Recently added",
+      "rating": "Rating"
+    },
     "ratingAtLeast": "{{count}}★ +",
     "ratingOnly": "{{count}}★ only",
     "loading": "Loading…",
@@ -107,6 +113,7 @@
       "triedItNow": "I've tried this now"
     },
     "price": {
+      "label": "Price",
       "hint": "Optional. Helps work out whether a bottle is well priced.",
       "placeholder": "Price",
       "wherePlaceholder": "Where was this?",

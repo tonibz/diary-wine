@@ -6,9 +6,17 @@ export function activeLocale(): string {
   return lng.startsWith("es") ? "es-ES" : "en-GB";
 }
 
-function toDate(value: string | number | Date | null | undefined): Date | null {
+export function toDate(value: string | number | Date | null | undefined): Date | null {
   if (value === null || value === undefined || value === "") return null;
-  const d = value instanceof Date ? value : new Date(value);
+  let d: Date;
+  if (typeof value === "string") {
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    d = dateOnly
+      ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+      : new Date(value);
+  } else {
+    d = value instanceof Date ? value : new Date(value);
+  }
   return Number.isNaN(d.getTime()) ? null : d;
 }
 

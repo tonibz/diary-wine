@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { canonicalCountry, countryName } from "@/lib/country-name";
 import { useTranslation } from "react-i18next";
 import { i18next } from "@/i18n";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { supabase } from "@/integrations/supabase/client";
 import { getSignedPhotoUrl } from "@/lib/wine-photo";
 import { compressImage } from "@/lib/image-compress";
@@ -19,7 +19,7 @@ import { format } from "date-fns";
 import { recomputeTasteProfile, recomputeTasteProfileSafely } from "@/lib/taste-profile";
 import { localeCurrency, CURRENCY_OPTIONS } from "@/lib/currency";
 import { markFieldsAsUser } from "@/lib/field-provenance";
-import { wineTypeLabel } from "@/lib/wine-type";
+import { wineTypeLabel, wineTypeOptions } from "@/lib/wine-type";
 import { withTimeout } from "@/lib/with-timeout";
 import { READ_TIMEOUT_MS } from "@/lib/use-async-data";
 import { captureClientError } from "@/lib/sentry-browser";
@@ -71,7 +71,7 @@ function useWineFields(): Array<{ key: keyof WineRow; label: string; options?: s
     { key: "appellation", label: t("entry.fields.appellation") },
     { key: "region", label: t("entry.fields.region") },
     { key: "country", label: t("entry.fields.country") },
-    { key: "wine_type", label: t("entry.fields.type"), options: ["red", "white", "rose", "sparkling", "dessert", "fortified"] },
+    { key: "wine_type", label: t("entry.fields.type"), options: wineTypeOptions().map((o) => o.value) },
   ];
 }
 
@@ -436,6 +436,12 @@ function EntryDetail() {
                 <Row label={t("entry.tasting.tastedOn")} value={formatDate(entry.tasted_on)} />
                 <Row label={t("entry.tasting.place")} value={entry.place} />
                 <Row label={t("entry.tasting.with")} value={entry.company} />
+                {entry.price_paid != null && (
+                  <Row
+                    label={t("entry.price.label")}
+                    value={`${formatMoney(entry.price_paid, entry.price_currency)}${entry.price_context ? ` · ${t(`entry.price.${entry.price_context}`)}` : ""}`}
+                  />
+                )}
                 {entry.notes && (
                   <div className="pt-2 border-t border-border">
                     <p className="text-xs text-muted-foreground mb-1">{t("entry.tasting.notes")}</p>

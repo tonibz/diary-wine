@@ -6,6 +6,7 @@ import { withValidSession } from "@/lib/session-guard";
 import { normalise, type DiaryWine, type MenuItemRow } from "@/lib/menu-match";
 import { i18next } from "@/i18n";
 import { wineTypeLabel } from "@/lib/wine-type";
+import { toDate } from "@/lib/format";
 
 /**
  * Recommendation and reference bookkeeping. Never shown to the user — the
@@ -73,7 +74,8 @@ function entryWeight(e: DiaryWine): number {
   const rating = e.rating ?? 0;
   // 3 stars is neutral-ish, 5 stars is the strong signal, 1-2 pull nothing.
   const strength = Math.max(0, (rating - 2) / 3);
-  const days = Math.max(0, (Date.now() - new Date(e.tasted_on).getTime()) / 86_400_000);
+  const tastedAt = toDate(e.tasted_on);
+  const days = tastedAt ? Math.max(0, (Date.now() - tastedAt.getTime()) / 86_400_000) : 0;
   const recency = Math.pow(0.5, days / 365);
   return strength * (0.25 + 0.75 * recency);
 }
@@ -260,10 +262,8 @@ function lineText(item: MenuItemRow) {
 }
 
 function monthOf(date: string) {
-  const d = new Date(date);
-  return Number.isNaN(d.getTime())
-    ? null
-    : d.toLocaleDateString(i18next.language, { month: "long" });
+  const d = toDate(date);
+  return d ? d.toLocaleDateString(i18next.language, { month: "long" }) : null;
 }
 
 function praise(e: DiaryWine) {

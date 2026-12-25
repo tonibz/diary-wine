@@ -49,9 +49,15 @@
     "subtitle": "Cada botella, contada por ti.",
     "scanMenu": "Escanear una carta",
     "scanMenuHint": "¿Una carta de vinos larguísima? Te digo cuáles ya conoces.",
-    "searchPlaceholder": "Busca por nombre, bodega o lugar…",
+    "searchPlaceholder": "Busca por vino, región, uva, lugar…",
     "allTypes": "Todos los tipos",
     "anyRating": "Cualquier nota",
+    "sortBy": "Ordenar por",
+    "sort": {
+      "tasted": "Fecha de cata",
+      "created": "Añadidos recientemente",
+      "rating": "Nota"
+    },
     "ratingAtLeast": "{{count}}★ o más",
     "ratingOnly": "Solo {{count}}★",
     "loading": "Cargando…",
@@ -107,6 +113,7 @@
       "triedItNow": "Ya lo he probado"
     },
     "price": {
+      "label": "Precio",
       "hint": "Opcional. Ayuda a saber si una botella está bien de precio.",
       "placeholder": "Precio",
       "wherePlaceholder": "¿Dónde fue?",
