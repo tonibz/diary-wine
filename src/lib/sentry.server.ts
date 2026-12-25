@@ -3,7 +3,7 @@
  *
  * The Node/browser Sentry SDKs assume a host runtime we do not have, so this
  * posts a minimal envelope straight to the Sentry ingest endpoint with fetch.
- * Reads SENTRY_DSN from the environment at call time (never at module scope).
+ * Reads SENTRY_DSN at call time, falling back to the public VITE_SENTRY_DSN.
  */
 
 import { errorFields, toError } from "./to-error";
@@ -39,10 +39,22 @@ export async function captureServerError(
   // normalise first and keep the diagnostic fields as extra context.
   const error = toError(thrown);
   context = { ...context, ...errorFields(thrown) };
-  const raw = process.env['SENTRY_DSN'];
-  if (!raw) return;
+  // Vite embeds VITE_* values in the published Worker bundle. Reading the
+  // public fallback through import.meta.env therefore also works when the
+  // server-only secret is absent from the Worker's runtime environment.
+  const raw =
+    process.env['SENTRY_DSN'] ||
+    process.env['VITE_SENTRY_DSN'] ||
+    import.meta.env?.VITE_SENTRY_DSN;
+  if (!raw) {
+    console.error("Sentry delivery skipped: no DSN configured");
+    return;
+  }
   const dsn = parseDsn(raw);
-  if (!dsn) return;
+  if (!dsn) {
+    console.error("Sentry delivery skipped: invalid DSN");
+    return;
+  }
 
   const eventId = crypto.randomUUID().replace(/-/g, "");
   const sentAt = new Date().toISOString();
@@ -82,7 +94,7 @@ export async function captureServerError(
     "\n";
 
   try {
-    await fetch(`https://${dsn.host}/api/${dsn.projectId}/envelope/`, {
+    const response = await fetch(`https://${dsn.host}/api/${dsn.projectId}/envelope/`, {
       method: "POST",
       headers: {
         "content-type": "application/x-sentry-envelope",
@@ -90,6 +102,9 @@ export async function captureServerError(
       },
       body: envelope,
     });
+    if (!response.ok) {
+      console.error(`Sentry delivery failed: HTTP ${response.status}`);
+    }
   } catch {
     // Never let reporting break the request.
   }
