@@ -22,4 +22,5 @@
 
 
 - [x] Look and feel: research inspiration (wine apps, Pinterest boards) and draw three style boards in Files (moodboards/).
-- [ ] Look and feel: redesign the app in the chosen style (blocked: waiting for the owner to pick a direction).
+- [x] Look and feel: apply the chosen Field journal direction to the landing, shared paper frame, diary and navigation.
+- [ ] Look and feel: verify the signed-in paper frame and diary with the owner's session (blocked: no account session; test users are not allowed).
