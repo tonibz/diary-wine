@@ -5,7 +5,6 @@ export const WINE_TYPES = [
   "red",
   "white",
   "rose",
-  "orange",
   "sparkling",
   "dessert",
   "fortified",
