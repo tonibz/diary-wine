@@ -22,9 +22,18 @@ function parseDsn(dsn: string): Dsn | null {
 }
 
 
+/** Optional extras for an event. Omitted, the event is exactly what it always was. */
+export type ServerEventOptions = {
+  tags?: Record<string, string>;
+  /** groups events into one issue; Sentry's own grouping applies when absent */
+  fingerprint?: string[];
+  level?: "fatal" | "error" | "warning" | "info";
+};
+
 export async function captureServerError(
   thrown: unknown,
   context?: Record<string, unknown>,
+  options?: ServerEventOptions,
 ): Promise<void> {
   // Supabase rejects with plain { message, details, hint, code } objects, so
   // normalise first and keep the diagnostic fields as extra context.
@@ -41,10 +50,12 @@ export async function captureServerError(
     event_id: eventId,
     timestamp: Date.now() / 1000,
     platform: "javascript",
-    level: "error",
+    level: options?.level ?? "error",
     server_name: undefined,
     environment: process.env['NODE_ENV'] ?? "production",
-    tags: { runtime: "server" },
+    tags: { runtime: "server", ...options?.tags },
+    // undefined is dropped by JSON.stringify, so existing callers send no fingerprint.
+    fingerprint: options?.fingerprint,
     extra: context,
     exception: {
       values: [

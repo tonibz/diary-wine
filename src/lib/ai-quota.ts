@@ -41,3 +41,40 @@ export function quotaMessageKey(code: QuotaBlockCode, kind: QuotaKind): string |
   if (code === "quota_global") return "quota.global";
   return kind === "label" ? "quota.labelUser" : "quota.menuUser";
 }
+
+/* ------------------------------------------------------------------ *
+ * App-wide usage alert. Server-only information: the reply fields it is
+ * read from (global_used, alert) are never returned to the browser.
+ * ------------------------------------------------------------------ */
+
+export type QuotaAlert = { alert: "near" | "capped"; globalUsed: number };
+
+/**
+ * Shown in the alert text only. The cap itself is enforced by the database
+ * function consume_ai_quota (c_global_limit); keep the two in step.
+ */
+export const QUOTA_GLOBAL_LIMIT_SHOWN = 200;
+
+/** The alert a quota reply carries, or null. The owner's replies never carry one. */
+export function readQuotaAlert(data: unknown): QuotaAlert | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const reply = data as Record<string, unknown>;
+  const alert = reply["alert"];
+  if (alert !== "near" && alert !== "capped") return null;
+  const used = reply["global_used"];
+  return { alert, globalUsed: typeof used === "number" && Number.isFinite(used) ? used : 0 };
+}
+
+/**
+ * What is sent to Sentry for an alert. The fingerprint carries the UTC date,
+ * so each day opens at most one new issue of each kind. No email, no user id.
+ */
+export function quotaAlertEvent(alert: QuotaAlert, kind: QuotaKind, now: Date = new Date()) {
+  return {
+    message: `Wine Diary AI usage: ${alert.globalUsed} of ${QUOTA_GLOBAL_LIMIT_SHOWN} app-wide calls in the last 24 hours`,
+    tags: { quota_alert: alert.alert },
+    fingerprint: ["ai-quota", alert.alert, now.toISOString().slice(0, 10)],
+    extra: { global_used: alert.globalUsed, kind },
+  };
+}
+

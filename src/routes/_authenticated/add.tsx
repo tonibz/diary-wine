@@ -365,9 +365,11 @@ function AddPage() {
       const { data: userRes } = await supabase.auth.getUser();
       const uid = userRes.user!.id;
       const path = `${uid}/${crypto.randomUUID()}.jpg`;
-      const up = await supabase.storage.from("wine-photos").upload(path, compressed, {
-        contentType: "image/jpeg",
-      });
+      const up = await withTimeout(
+        supabase.storage.from("wine-photos").upload(path, compressed, { contentType: "image/jpeg" }),
+        60_000,
+        t("add.toast.uploadFailed"),
+      );
       if (up.error) throw up.error;
       setPhotoPath(path);
       setPhotoDisplayUrl(await getSignedPhotoUrl(path));
@@ -418,9 +420,11 @@ function AddPage() {
       const { data: userRes } = await supabase.auth.getUser();
       const uid = userRes.user!.id;
       const path = `${uid}/${crypto.randomUUID()}.jpg`;
-      const up = await supabase.storage.from("wine-photos").upload(path, compressed, {
-        contentType: "image/jpeg",
-      });
+      const up = await withTimeout(
+        supabase.storage.from("wine-photos").upload(path, compressed, { contentType: "image/jpeg" }),
+        60_000,
+        t("add.toast.uploadFailed"),
+      );
       if (up.error) throw up.error;
       setBackPhotoPath(path);
       setBackPhotoDisplayUrl(await getSignedPhotoUrl(path));
