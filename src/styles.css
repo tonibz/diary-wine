@@ -46,6 +46,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-parchment: var(--parchment);
+  --color-wine-night: var(--wine-night);
+  --color-wine-night-foreground: var(--wine-night-foreground);
   --shadow-notebook: 0 1px 2px rgba(31,27,26,0.04), 0 8px 24px -12px rgba(114,47,55,0.15);
 }
 
@@ -55,6 +57,9 @@
   --background: oklch(0.972 0.008 74);          /* #FAF8F5 warm off-white */
   --foreground: oklch(0.203 0.012 30);          /* #1F1B1A near black */
   --parchment: oklch(0.955 0.014 72);
+  /* Landing "restaurant at night" block: primary darkened, cream text (AA and above). */
+  --wine-night: color-mix(in oklab, var(--primary) 60%, black);
+  --wine-night-foreground: oklch(0.955 0.014 72);
   --card: oklch(0.988 0.006 74);
   --card-foreground: oklch(0.203 0.012 30);
   --popover: oklch(0.988 0.006 74);
@@ -100,5 +105,38 @@
   h1, h2, h3, h4 {
     font-family: var(--font-serif);
     letter-spacing: -0.01em;
+  }
+}
+
+/* Landing page ("/"): the inline script sets data-landing-wait on <html> while
+   a stored session or auth callback is being resolved, so a signed-in visitor
+   sees the loader, never a flash of the landing. Without it (and without JS)
+   the landing is simply visible. */
+.landing-wait-loader {
+  display: none;
+}
+html[data-landing-wait] .landing-wait-loader {
+  display: block;
+}
+html[data-landing-wait] .landing-wait-content {
+  display: none;
+}
+
+/* Hero example: rows and pills fade in and rise one by one, once. Opacity and
+   transform only, so nothing shifts; shown at once with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-reveal {
+    animation: landing-reveal 500ms ease-out both;
+    animation-delay: var(--landing-delay, 0ms);
+  }
+}
+@keyframes landing-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

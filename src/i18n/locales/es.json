@@ -1,4 +1,39 @@
 {
+  "landing": {
+    "signIn": "Entrar",
+    "cta": "Empezar mi diario",
+    "freeToStart": "Gratis para empezar",
+    "hero": {
+      "title": "Recuerda cada vino que te gustó",
+      "text": "Haz una foto a la botella y Wine Diary rellena la ficha. En un restaurante, fotografía la carta y te dice qué pedir."
+    },
+    "example": {
+      "label": "Ejemplo",
+      "producer": "Bodega",
+      "appellation": "Denominación",
+      "vintage": "Añada",
+      "type": "Tipo",
+      "typeValue": "Tinto",
+      "grape": "Uva",
+      "read": "Leído",
+      "deduced": "Deducido",
+      "caption": "Te dice qué ha leído y qué ha deducido. Si un dato no está en la etiqueta, lo verás marcado.",
+      "photoAlt": "Etiqueta de una botella de Imperial Reserva 2019"
+    },
+    "list": {
+      "title": "Sesenta vinos en la carta. Estos son para ti.",
+      "reason": "Tempranillo de Rioja, como el Viña Bosconia al que diste 5 estrellas.",
+      "text": "Se basa en lo que has probado tú, no en la opinión de otros."
+    },
+    "steps": {
+      "one": "Fotografía la botella.",
+      "two": "Puntúa lo que has probado.",
+      "three": "Pide mejor la próxima vez."
+    },
+    "close": {
+      "text": "Tu diario solo lo ves tú, y puedes descargarlo cuando quieras."
+    }
+  },
   "wineType": {
     "red": "Tinto",
     "white": "Blanco",

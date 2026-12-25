@@ -1,4 +1,39 @@
 {
+  "landing": {
+    "signIn": "Sign in",
+    "cta": "Start my diary",
+    "freeToStart": "Free to start",
+    "hero": {
+      "title": "Remember every wine you loved",
+      "text": "Take a photo of the bottle and Wine Diary fills in the details. At a restaurant, photograph the list and it tells you what to order."
+    },
+    "example": {
+      "label": "Example",
+      "producer": "Producer",
+      "appellation": "Appellation",
+      "vintage": "Vintage",
+      "type": "Type",
+      "typeValue": "Red",
+      "grape": "Grape",
+      "read": "Read",
+      "deduced": "Deduced",
+      "caption": "It tells you what it read and what it worked out. If something isn't on the label, you'll see it marked.",
+      "photoAlt": "Label of a bottle of Imperial Reserva 2019"
+    },
+    "list": {
+      "title": "Sixty wines on the list. These are for you.",
+      "reason": "Tempranillo from Rioja, like the Viña Bosconia you gave 5 stars.",
+      "text": "Based on what you've tasted, not on what strangers think."
+    },
+    "steps": {
+      "one": "Photograph the bottle.",
+      "two": "Rate what you've tried.",
+      "three": "Order better next time."
+    },
+    "close": {
+      "text": "Only you can see your diary, and you can download it whenever you like."
+    }
+  },
   "wineType": {
     "red": "Red",
     "white": "White",

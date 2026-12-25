@@ -10,14 +10,13 @@ import { Wine } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { i18next } from "@/i18n";
 import { useLanguage } from "@/lib/language";
+import { validateAuthSearch } from "@/lib/auth-search";
 
 export const Route = createFileRoute("/auth")({
   // Preserve where the user was heading (e.g. an OAuth consent screen) so they
   // land back there after signing in.
-  validateSearch: (s: Record<string, unknown>): { next?: string } =>
-    typeof s.next === "string" && s.next.startsWith("/") && !s.next.startsWith("//")
-      ? { next: s.next }
-      : {},
+  // `mode` picks the form shown first (the landing's CTA opens sign-up).
+  validateSearch: validateAuthSearch,
 
   head: () => ({
     meta: [
@@ -80,13 +79,13 @@ function humanizeAuthError(err: unknown, fallback: string): string {
 function AuthPage() {
   const { t } = useTranslation();
   const { language, setLanguage } = useLanguage();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const { next, mode: initialMode } = Route.useSearch();
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode ?? "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState<null | "google" | "apple" | "password" | "magic">(null);
   const navigate = useNavigate();
-  const { next } = Route.useSearch();
   // Computed lazily: this route is server-rendered, so `window` is absent at render.
   const returnTo = () => (next ? `${window.location.origin}${next}` : window.location.origin);
 

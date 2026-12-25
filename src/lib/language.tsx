@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 
 import { i18next, detectBrowserLanguage, LANGUAGE_STORAGE_KEY, type LanguageCode } from "@/i18n";
 import { FALLBACK_LANGUAGE, resolveLanguage } from "@/i18n/locales";
@@ -33,8 +34,13 @@ async function readProfileLanguage(): Promise<LanguageCode | null> {
   return value ? resolveLanguage(value) : null;
 }
 
+/** Pages a visitor can reach from the landing without signing in. */
+const PUBLIC_PATHS = new Set(["/", "/auth", "/privacy"]);
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<LanguageCode>(FALLBACK_LANGUAGE);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const heldEnglish = useRef(false);
 
   const apply = useCallback((code: LanguageCode) => {
     setLanguageState(code);
@@ -45,9 +51,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language;
   }, [language]);
 
-  // After hydration: saved choice wins, then the browser's language.
+  // After hydration: saved choice wins, then the browser's language. Exception:
+  // a visit that starts on the landing page ("/") with no saved choice stays in
+  // English, the main language, for as long as the visitor is on the public
+  // pages. The browser's language applies again once they enter the app.
   useEffect(() => {
-    apply(readStored() ?? detectBrowserLanguage());
+    const stored = readStored();
+    if (stored) apply(stored);
+    else if (window.location.pathname === "/") heldEnglish.current = true;
+    else apply(detectBrowserLanguage());
     readProfileLanguage()
       .then((fromProfile) => {
         if (fromProfile) {
@@ -64,8 +76,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       });
   }, [apply]);
 
+  useEffect(() => {
+    if (!heldEnglish.current || PUBLIC_PATHS.has(pathname)) return;
+    heldEnglish.current = false;
+    if (!readStored()) apply(detectBrowserLanguage());
+  }, [pathname, apply]);
+
   const setLanguage = useCallback(
     (code: LanguageCode) => {
+      heldEnglish.current = false;
       apply(code);
       try {
         localStorage.setItem(LANGUAGE_STORAGE_KEY, code);

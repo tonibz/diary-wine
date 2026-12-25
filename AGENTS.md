@@ -13,3 +13,4 @@
 - The hidden photo manifest export must authorize the authenticated owner before loading the privileged client; signed photo URLs must never be logged.
 - Label similarity is shadow-only: score after decision insertion in a detached task, run ORB in a terminable Worker, and never feed results into duplicate decisions or production UI.
 - Evaluation calls use native streaming Messages through Lovable AI Gateway, while existing production recognition transport and parsing stay unchanged to preserve user behavior.
+- "/" is the public, server-rendered landing and never redirects to /auth; whether it is shown is decided by one `<html>` attribute set by the inline script from `src/lib/landing-gate.ts`, so server and client markup stay identical and auth callbacks are never routed early.
