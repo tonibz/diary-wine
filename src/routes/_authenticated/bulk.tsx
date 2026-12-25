@@ -20,12 +20,16 @@ import {
   uploadPhoto,
   recogniseItem,
   pairFrontsAndBacks,
-  saveItem,
   batchScore,
   saveProgress,
   loadProgress,
   clearProgress,
+  draftOf,
+  supabaseBulkDb,
+  resetStorageReport,
 } from "@/lib/bulk-import";
+import { isLooseBack, isSavable, saveBatch, type BatchResult } from "@/lib/bulk-save";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,11 +75,6 @@ type Phase = "pick" | "uploading" | "processing" | "review" | "saving";
 
 const WINE_TYPES = ["red", "white", "rose", "sparkling", "dessert", "fortified"] as const;
 
-/** A back label that nobody paired: never becomes a wine on its own. */
-function isLooseBack(i: BulkItem) {
-  return i.side === "back" && !i.pairedIntoId;
-}
-
 function BulkPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -92,14 +91,23 @@ function BulkPage() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [currentThumb, setCurrentThumb] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
+  const [saveTotal, setSaveTotal] = useState(0);
+  const savingRef = useRef(false);
+  const { user } = useAuth();
+  const uid = user?.id ?? null;
+  /** The stored batch belongs to the signed-in user and nobody else. */
+  const persist = (list: BulkItem[]) => {
+    if (uid) saveProgress(uid, list, "review");
+  };
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busyRows, setBusyRows] = useState<Record<string, boolean>>({});
   const [openGroups, setOpenGroups] = useState({ good: false, check: true, bad: true });
 
   /* restore an interrupted batch */
   useEffect(() => {
+    if (!uid) return;
     let alive = true;
-    loadProgress().then((saved) => {
+    loadProgress(uid).then((saved) => {
       if (!alive || !saved) return;
       // Only recognised rows can be restored; un-uploaded files are gone with the page.
       const restorable = saved.items.filter((i) => i.photoPath);
@@ -109,7 +117,7 @@ function BulkPage() {
       toast(t("bulk.toast.resumed"));
     });
     return () => { alive = false; };
-  }, []);
+  }, [uid]);
 
   /* warn before navigating away mid-flight */
   useEffect(() => {
@@ -247,11 +255,11 @@ function BulkPage() {
       merged = await withMatches(merged, working);
       working[idx] = merged;
       setItems([...working]);
-      saveProgress(working, "review");
+      persist(working);
     }
     if (quotaStop) {
       setItems([...working]);
-      saveProgress(working, "review");
+      persist(working);
     }
     setCurrentThumb(null);
     setPhase("review");
@@ -333,7 +341,7 @@ function BulkPage() {
   function patchItem(id: string, patch: Partial<BulkItem>) {
     setItems((prev) => {
       const next = prev.map((p) => (p.id === id ? { ...p, ...patch } : p));
-      saveProgress(next, "review");
+      persist(next);
       return next;
     });
   }
@@ -341,7 +349,7 @@ function BulkPage() {
   function patchFields(id: string, patch: Partial<BulkFields>) {
     setItems((prev) => {
       const next = prev.map((p) => (p.id === id ? { ...p, fields: { ...p.fields, ...patch } } : p));
-      saveProgress(next, "review");
+      persist(next);
       return next;
     });
   }
@@ -355,7 +363,7 @@ function BulkPage() {
       const patch = await recogniseItem(current, recognise);
       setItems((prev) => {
         const next = prev.map((p) => (p.id === id ? ({ ...p, ...patch } as BulkItem) : p));
-        saveProgress(next, "review");
+        persist(next);
         return next;
       });
     } catch {
@@ -365,36 +373,47 @@ function BulkPage() {
     }
   }
 
-  /** A row the user says is really a front label: flip it and read it now. */
-  async function markAsFront(id: string) {
+  /** Read one row now and redo its match checks; a failure is shown on the row. */
+  async function readRow(id: string, change: Partial<BulkItem>) {
     const current = items.find((i) => i.id === id);
     if (!current) return;
-    const flipped = { ...current, side: "front" as const, sideReason: null, status: "processing" as const } as BulkItem;
+    const started = { ...current, ...change, status: "processing" as const } as BulkItem;
     const others = items.filter((i) => i.id !== id);
-    setItems((prev) => prev.map((p) => (p.id === id ? flipped : p)));
+    setItems((prev) => prev.map((p) => (p.id === id ? started : p)));
     setBusyRows((b) => ({ ...b, [id]: true }));
-    let merged: BulkItem;
     try {
-      merged = { ...flipped, ...(await recogniseItem(flipped, recognise)) } as BulkItem;
-    } catch (e) {
-      merged = {
-        ...flipped,
-        status: "failed",
-        error: e instanceof Error ? e.message : t("bulk.errors.readFailed"),
-      } as BulkItem;
+      let merged: BulkItem;
+      try {
+        const read = await recogniseItem(started, recognise);
+        delete read.quotaCode;
+        merged = { ...started, ...read } as BulkItem;
+      } catch (e) {
+        merged = {
+          ...started,
+          status: "failed",
+          error: e instanceof Error ? e.message : t("bulk.errors.readFailed"),
+        } as BulkItem;
+      }
+      try {
+        merged = await withMatches(merged, [...others, merged]);
+      } catch {
+        // Match checks are a bonus; keep the read result.
+      }
+      setItems((prev) => {
+        const next = prev.map((p) => (p.id === id ? merged : p));
+        persist(next);
+        return next;
+      });
+    } finally {
+      setBusyRows((b) => ({ ...b, [id]: false }));
     }
-    try {
-      merged = await withMatches(merged, [...others, merged]);
-    } catch {
-      // Match checks are a bonus; keep the read result.
-    }
-    setItems((prev) => {
-      const next = prev.map((p) => (p.id === id ? merged : p));
-      saveProgress(next, "review");
-      return next;
-    });
-    setBusyRows((b) => ({ ...b, [id]: false }));
   }
+
+  /** A row the user says is really a front label: flip it and read it now. */
+  const markAsFront = (id: string) => readRow(id, { side: "front", sideReason: null });
+
+  /** A label that could not be read: only when the user asks. */
+  const readAgain = (id: string) => readRow(id, {});
 
   /** Attach a back-label row to a front row and read them together. */
   async function pairRows(frontId: string, backId: string) {
@@ -408,7 +427,7 @@ function BulkPage() {
         if (p.id === backId) return { ...p, pairedIntoId: frontId, side: "back" as const };
         return p;
       });
-      saveProgress(next, "review");
+      persist(next);
       return next;
     });
     // Read with both photos, exactly as the single-photo flow does.
@@ -422,7 +441,7 @@ function BulkPage() {
       );
       setItems((prev) => {
         const next = prev.map((p) => (p.id === frontId ? ({ ...p, ...patch } as BulkItem) : p));
-        saveProgress(next, "review");
+        persist(next);
         return next;
       });
     } catch {
@@ -441,7 +460,7 @@ function BulkPage() {
         if (backId && p.id === backId) return { ...p, pairedIntoId: null };
         return p;
       });
-      saveProgress(next, "review");
+      persist(next);
       return next;
     });
     reread(frontId);
@@ -469,45 +488,60 @@ function BulkPage() {
     };
   }, [visible]);
 
-  const savable = visible.filter((i) => !isLooseBack(i) && i.fields.name.trim().length > 0);
+  const savable = items.filter(isSavable);
   const frontRows = visible.filter((i) => !isLooseBack(i));
 
   async function saveAll() {
+    // A ref, not state: two taps in the same frame start one save.
+    if (savingRef.current) return;
     if (!savable.length) {
       toast.error(t("bulk.toast.nameFirst"));
       return;
     }
-    setPhase("saving");
+    savingRef.current = true;
+    resetStorageReport();
+    setSaveTotal(savable.length);
     setSavedCount(0);
-    const { data: userRes } = await supabase.auth.getUser();
-    const uid = userRes.user!.id;
-    const wineIdByItem = new Map<string, string>();
-    let ok = 0;
-    let failed = 0;
-    let anyTasted = false;
-
-    for (const item of savable) {
-      try {
-        const reuse =
-          item.dupOfId && item.dupChoice === "same" ? wineIdByItem.get(item.dupOfId) ?? null : null;
-        const wineId = await saveItem(item, uid, reuse);
-        wineIdByItem.set(item.id, wineId);
-        if (item.entryStatus === "tasted") anyTasted = true;
-        ok++;
-      } catch {
-        failed++;
-      }
-      setSavedCount(ok + failed);
+    setPhase("saving");
+    let result: BatchResult | null = null;
+    let savedFor: string | null = null;
+    try {
+      const { data: userRes } = await withTimeout(
+        supabase.auth.getUser(),
+        20_000,
+        t("bulk.errors.notSaved"),
+      );
+      const id = userRes.user?.id;
+      if (!id) throw new Error("No signed-in user");
+      savedFor = id;
+      result = await saveBatch({
+        items,
+        uid: id,
+        db: supabaseBulkDb(),
+        store: { write: (list) => saveProgress(id, list, "review") },
+        draftOf,
+        newId: () => crypto.randomUUID(),
+        report: (e, context) => captureClientError(toError(e), { ...context, ...errorFields(e) }),
+        onChange: setItems,
+        onProgress: setSavedCount,
+      });
+      if (result.anyTasted) recomputeTasteProfileSafely(id, "/bulk");
+    } catch (e) {
+      captureClientError(toError(e), { area: "bulk.saveAll", ...errorFields(e) });
+      toast.error(t("bulk.errors.notSaved"));
+    } finally {
+      // Whatever happened, the "Saving" screen ends.
+      savingRef.current = false;
+      setPhase((p) => (p === "saving" ? "review" : p));
     }
-
-    if (anyTasted) recomputeTasteProfileSafely(uid, "/bulk");
-    clearProgress();
-    toast.success(
-      failed
-        ? t("bulk.toast.savedWithFailures", { ok, failed })
-        : t("bulk.toast.saved", { count: ok }),
-    );
-    navigate({ to: "/diary" });
+    if (!result || !savedFor) return;
+    if (result.left === 0) {
+      clearProgress(savedFor);
+      toast.success(t("bulk.toast.saved", { count: result.ok }));
+      navigate({ to: "/diary" });
+    } else {
+      toast(t("bulk.toast.partlySaved", { ok: result.ok, left: result.left }));
+    }
   }
 
   /* ---------------- render ---------------- */
@@ -515,7 +549,7 @@ function BulkPage() {
   if (phase === "uploading" || phase === "processing" || phase === "saving") {
     const total =
       phase === "saving"
-        ? savable.length
+        ? saveTotal
         : phase === "uploading"
           ? items.length
           : items.filter((i) => i.photoPath && !i.pairedIntoId && !isLooseBack(i)).length;
@@ -560,6 +594,7 @@ function BulkPage() {
       pairRows,
       unpairRow,
       markAsFront,
+      readAgain,
     };
     return (
       <div className="px-5 pt-6 pb-36">
@@ -751,7 +786,7 @@ function seqOf(item: BulkItem, index: number): number {
 }
 
 function Row({
-  item, items, frontRows, busyRows, expanded, onExpand, patchItem, patchFields, pairRows, unpairRow, markAsFront,
+  item, items, frontRows, busyRows, expanded, onExpand, patchItem, patchFields, pairRows, unpairRow, markAsFront, readAgain,
 }: {
   item: BulkItem;
   items: BulkItem[];
@@ -764,6 +799,7 @@ function Row({
   pairRows: (frontId: string, backId: string) => void;
   unpairRow: (frontId: string) => void;
   markAsFront: (id: string) => void;
+  readAgain: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const f = item.fields;
@@ -838,6 +874,22 @@ function Row({
           <Trash2 size={16} />
         </button>
       </div>
+
+      {item.saveFailed && (
+        <p role="alert" className="mt-2 text-xs text-destructive">{t("bulk.errors.notSaved")}</p>
+      )}
+
+      {!looseBack && item.status === "failed" && item.photoPath && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          disabled={busy}
+          onClick={() => readAgain(item.id)}
+        >
+          {t("bulk.row.readAgain")}
+        </Button>
+      )}
 
       {busy && (
         <p className="mt-2 flex items-center gap-2 text-xs text-primary">
@@ -995,7 +1047,7 @@ function Row({
             <Button
               size="sm"
               variant={item.dupChoice === "different" ? "default" : "outline"}
-              onClick={() => patchItem(item.id, { dupChoice: "different" })}
+              onClick={() => patchItem(item.id, { dupChoice: "different", sharedWineId: null })}
             >
               {t("bulk.row.differentWine")}
             </Button>
@@ -1011,7 +1063,7 @@ function Row({
             <Info size={13} />
           )}
           <span className="flex-1">{t("bulk.row.sharedEntryNumbered", { n: dupSeq })}</span>
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => patchItem(item.id, { dupChoice: "different" })}>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => patchItem(item.id, { dupChoice: "different", sharedWineId: null })}>
             {t("bulk.row.notSame")}
           </Button>
         </div>

@@ -16,10 +16,10 @@ import {
   fillEmptyWineFields,
   logAlias,
   logDecision,
-  type MatchDecision,
   type WineCandidate,
   type WineDraft,
 } from "@/lib/wine-match";
+import { clearBatch, readBatch, writeBatch, type BulkSaveDb } from "@/lib/bulk-save";
 import { format } from "date-fns";
 import { withTimeout } from "@/lib/with-timeout";
 import { checkAgainstReference } from "@/lib/appellation-check";
@@ -29,7 +29,7 @@ import type { LabelPairInput } from "./label-similarity";
 import { i18next } from "@/i18n";
 import { isQuotaBlock, quotaMessageKey, type QuotaBlockCode } from "@/lib/ai-quota";
 
-export const BULK_STORAGE_KEY = "wine-diary:bulk-import:v1";
+export { BULK_STORAGE_KEY } from "@/lib/bulk-save";
 
 export type BulkFields = {
   name: string;
@@ -49,7 +49,14 @@ export const emptyFields: BulkFields = {
 };
 
 export type BulkItem = {
+  /** stable id of this row; it is also the id of the diary entry it becomes */
   id: string;
+  /** stable id of the catalogue wine this row creates, if it creates one */
+  newWineId: string;
+  /** wine already used by a saved row the user marked as the same wine */
+  sharedWineId?: string | null;
+  /** the last save did not get this row into the diary */
+  saveFailed?: boolean;
   photoPath: string | null;
   thumbUrl: string | null;
   status: "pending" | "processing" | "done" | "failed";
@@ -107,6 +114,7 @@ export type BulkItem = {
 export function newItem(id: string): BulkItem {
   return {
     id,
+    newWineId: crypto.randomUUID(),
     photoPath: null,
     thumbUrl: null,
     status: "pending",
@@ -147,35 +155,43 @@ export function newItem(id: string): BulkItem {
 }
 
 
-/* ---------- persistence: survives leaving the screen ---------- */
+/* ---------- persistence: survives leaving the screen, one batch per user ---------- */
 
-export function saveProgress(items: BulkItem[], phase: string) {
-  try {
-    const slim = items.map((i) => ({ ...i, thumbUrl: null }));
-    localStorage.setItem(BULK_STORAGE_KEY, JSON.stringify({ phase, items: slim, at: Date.now() }));
-  } catch {
-    /* quota — ignore */
-  }
+let storageFailureReported = false;
+
+/** A new save may report a storage failure again: once per save, never silently. */
+export function resetStorageReport() {
+  storageFailureReported = false;
 }
 
-export function clearProgress() {
-  try {
-    localStorage.removeItem(BULK_STORAGE_KEY);
-  } catch {
-    /* ignore */
+export function saveProgress(uid: string, items: BulkItem[], phase: string): boolean {
+  const written = writeBatch(localStorage, uid, items, phase);
+  if (!written && !storageFailureReported) {
+    storageFailureReported = true;
+    captureClientError(new Error("The bulk import batch could not be stored on this device"), {
+      area: "bulk-import.saveProgress",
+    });
   }
+  return written;
 }
 
-export async function loadProgress(): Promise<{ phase: string; items: BulkItem[] } | null> {
+export function clearProgress(uid: string) {
+  clearBatch(localStorage, uid);
+}
+
+export async function loadProgress(uid: string): Promise<{ phase: string; items: BulkItem[] } | null> {
   try {
-    const raw = localStorage.getItem(BULK_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { phase: string; items: BulkItem[] };
-    if (!parsed?.items?.length) return null;
+    const batch = readBatch(localStorage, uid, () => crypto.randomUUID());
+    if (!batch) return null;
+    if (!batch.stored) {
+      captureClientError(new Error("The bulk import batch could not be stored on this device"), {
+        area: "bulk-import.loadProgress",
+      });
+    }
     const items = await Promise.all(
-      parsed.items.map(async (i) => ({ ...i, thumbUrl: await getSignedPhotoUrl(i.photoPath) })),
+      batch.items.map(async (i) => ({ ...i, thumbUrl: await getSignedPhotoUrl(i.photoPath) })),
     );
-    return { phase: parsed.phase, items };
+    return { phase: batch.phase, items };
   } catch {
     return null;
   }
@@ -413,124 +429,119 @@ export function draftOf(item: BulkItem): WineDraft {
   };
 }
 
-async function insertWine(draft: WineDraft, uid: string): Promise<string> {
-  const { data, error } = await supabase
-    .from("wines")
-    .insert({
-      name: draft.name,
-      producer: draft.producer,
-      appellation: draft.appellation,
-      classification: draft.classification,
-      region: draft.region,
-      country: draft.country,
-      wine_type: draft.wine_type as never,
-      grapes: draft.grapes,
-      label_image_url: draft.label_image_url,
-      data_source: draft.data_source as never,
-      field_sources: draft.field_sources as never,
-      created_by: uid,
-    })
-    .select("id")
-    .single();
-  if (error) throw error;
-  return data.id;
-}
+/** The real database behind saveBatch (src/lib/bulk-save.ts). Every call throws on failure. */
+export function supabaseBulkDb(): BulkSaveDb {
+  return {
+    async findEntryWine(entryId, uid) {
+      const { data, error } = await supabase
+        .from("entries")
+        .select("id, vintage_row:wine_vintages!inner(wine_id)")
+        .eq("id", entryId)
+        .eq("user_id", uid)
+        .maybeSingle();
+      if (error) throw error;
+      const row = data as unknown as { vintage_row: { wine_id: string } | null } | null;
+      return row?.vintage_row?.wine_id ?? null;
+    },
 
-/** Saves one reviewed row. Returns the wine id used, so in-batch duplicates can reuse it. */
-export async function saveItem(
-  item: BulkItem,
-  uid: string,
-  reuseWineId: string | null,
-): Promise<string> {
-  const draft = draftOf(item);
-  let wineId: string;
-  let decision: MatchDecision = "auto_new";
-  let candidate: WineCandidate | null = null;
+    async wineExists(wineId) {
+      const { data, error } = await supabase.from("wines").select("id").eq("id", wineId).maybeSingle();
+      if (error) throw error;
+      return !!data;
+    },
 
-  if (reuseWineId) {
-    wineId = reuseWineId;
-    decision = "user_merge";
-  } else {
-    candidate = await findBestMatch(draft.name, draft.producer);
-    if (candidate && candidate.score >= 0.85) {
-      await fillEmptyWineFields(candidate.id, draft);
-      await mergeFieldSources(candidate.id, draft.field_sources, { onlyMissing: true });
-      wineId = candidate.id;
-      decision = "auto_merge";
-    } else if (candidate && candidate.score >= 0.6 && item.noPhotoCompare) {
-      // Nothing to compare, so nothing was asked: a new wine is the safe outcome.
-      wineId = await insertWine(draft, uid);
-      decision = "auto_new_no_photo";
-    } else if (candidate && candidate.score >= 0.6 && item.mergeChoice === "same") {
-      await fillEmptyWineFields(candidate.id, draft);
-      await mergeFieldSources(candidate.id, draft.field_sources, { onlyMissing: true });
-      wineId = candidate.id;
-      decision = item.visualResolved ? "auto_merge_visual" : "user_merge";
-    } else {
-      wineId = await insertWine(draft, uid);
-      decision =
-        candidate && candidate.score >= 0.6
-          ? item.visualResolved
-            ? "auto_new_visual"
-            : "user_rejected"
-          : "auto_new";
-    }
-  }
+    findBestMatch,
 
-  await logAlias(wineId, draft.name, draft.producer, draft.data_source, uid);
-  await logDecision(
-    uid,
-    draft.name,
-    draft.producer,
-    draft.vintage,
-    { id: candidate?.id ?? reuseWineId ?? null, score: candidate?.score ?? item.dupOfScore ?? null },
-    decision,
-    reuseWineId ? item.dupVisual ?? null : item.visual,
-    reuseWineId ? item.dupShadowPair : candidate?.id === item.candidate?.id ? item.shadowPair : null,
-  );
+    async mergeIntoWine(wineId, draft) {
+      await fillEmptyWineFields(wineId, draft);
+      await mergeFieldSources(wineId, draft.field_sources, { onlyMissing: true });
+    },
 
-  const vintageId = await findOrCreateVintage(wineId, draft.vintage, draft.alcohol_percent);
-  const tasted = item.entryStatus === "tasted";
+    async insertWine(wineId, draft, uid) {
+      const { error } = await supabase.from("wines").insert({
+        id: wineId,
+        name: draft.name,
+        producer: draft.producer,
+        appellation: draft.appellation,
+        classification: draft.classification,
+        region: draft.region,
+        country: draft.country,
+        wine_type: draft.wine_type as never,
+        grapes: draft.grapes,
+        label_image_url: draft.label_image_url,
+        data_source: draft.data_source as never,
+        field_sources: draft.field_sources as never,
+        created_by: uid,
+      });
+      if (error) throw error;
+    },
 
-  const { data: entry, error } = await supabase
-    .from("entries")
-    .insert({
-      user_id: uid,
-      wine_vintage_id: vintageId,
-      status: item.entryStatus,
-      photo_url: item.photoPath,
-      back_photo_url: item.backPhotoPath,
-      rating: tasted && item.rating > 0 ? item.rating : null,
+    async findOrCreateVintage(wineId, vintage, alcoholPercent) {
+      try {
+        return await findOrCreateVintage(wineId, vintage, alcoholPercent);
+      } catch (e) {
+        // Another tab created the same vintage in between: it is there now.
+        if ((e as { code?: string } | null)?.code !== "23505") throw e;
+        return await findOrCreateVintage(wineId, vintage, alcoholPercent);
+      }
+    },
 
-      tasted_on: tasted ? item.tastedOn : format(new Date(), "yyyy-MM-dd"),
-      place: tasted ? item.place.trim() || null : null,
-      company: null,
-      notes: item.notes.trim() || null,
-    })
-    .select("id")
-    .single();
-  if (error) throw error;
+    async insertEntry(entryId, item, uid, vintageId) {
+      const tasted = item.entryStatus === "tasted";
+      const { error } = await supabase.from("entries").insert({
+        id: entryId,
+        user_id: uid,
+        wine_vintage_id: vintageId,
+        status: item.entryStatus,
+        photo_url: item.photoPath,
+        back_photo_url: item.backPhotoPath,
+        rating: tasted && item.rating > 0 ? item.rating : null,
+        tasted_on: tasted ? item.tastedOn : format(new Date(), "yyyy-MM-dd"),
+        place: tasted ? item.place.trim() || null : null,
+        company: null,
+        notes: item.notes.trim() || null,
+      });
+      if (error) throw error;
+    },
 
-  if (item.recognitionId) {
-    const m = (item.modelData as unknown as Record<string, unknown> | null) ?? null;
-    const diffs = m
-      ? diffCorrections([
-          ["name", m.name, draft.name],
-          ["producer", m.producer, draft.producer],
-          ["appellation", m.appellation, draft.appellation],
-          ["region", m.region, draft.region],
-          ["country", m.country, draft.country],
-          ["vintage", m.vintage, draft.vintage],
-          ["wine_type", m.wine_type, draft.wine_type],
-          ["grapes", m.grapes, draft.grapes],
-          ["alcohol_percent", m.alcohol_percent, draft.alcohol_percent],
-        ])
-      : null;
-    await supabase
-      .from("recognitions")
-      .update({ entry_id: entry.id, corrected_fields: diffs as never })
-      .eq("id", item.recognitionId);
-  }
+    async logAlias(wineId, draft, uid) {
+      await logAlias(wineId, draft.name, draft.producer, draft.data_source, uid);
+    },
 
-  return wineId;
+    async logDecision(log) {
+      await logDecision(
+        log.uid,
+        log.draft.name,
+        log.draft.producer,
+        log.draft.vintage,
+        log.candidate,
+        log.decision,
+        log.visual ?? null,
+        log.shadow ?? null,
+      );
+    },
+
+    async linkRecognition(item, draft, entryId) {
+      if (!item.recognitionId) return;
+      const m = (item.modelData as unknown as Record<string, unknown> | null) ?? null;
+      const diffs = m
+        ? diffCorrections([
+            ["name", m.name, draft.name],
+            ["producer", m.producer, draft.producer],
+            ["appellation", m.appellation, draft.appellation],
+            ["region", m.region, draft.region],
+            ["country", m.country, draft.country],
+            ["vintage", m.vintage, draft.vintage],
+            ["wine_type", m.wine_type, draft.wine_type],
+            ["grapes", m.grapes, draft.grapes],
+            ["alcohol_percent", m.alcohol_percent, draft.alcohol_percent],
+          ])
+        : null;
+      const { error } = await supabase
+        .from("recognitions")
+        .update({ entry_id: entryId, corrected_fields: diffs as never })
+        .eq("id", item.recognitionId);
+      if (error) throw error;
+    },
+  };
 }

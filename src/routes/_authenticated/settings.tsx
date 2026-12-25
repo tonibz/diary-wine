@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { clearAllAddDrafts } from "@/lib/add-draft";
+import { clearBatch } from "@/lib/bulk-save";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,10 +133,14 @@ function SettingsPage() {
     if (deleteText !== confirmationWord) return;
     setDeleting(true);
     try {
+      // Read before the account goes: its unsaved bulk batch goes with it.
+      const { data: who } = await supabase.auth.getSession();
+      const uid = who.session?.user.id ?? null;
       const result = await runDeleteAccount();
       if (!result.ok) throw new Error(result.error);
       toast.success(t("settings.deleteDone"));
       clearAllAddDrafts(window.localStorage);
+      if (uid) clearBatch(window.localStorage, uid);
       await supabase.auth.signOut();
       navigate({ to: "/auth" });
     } catch {

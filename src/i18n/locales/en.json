@@ -340,6 +340,7 @@
       "fromPhoto": "from the photo",
       "discard": "Discard",
       "rereading": "Reading it again…",
+      "readAgain": "Read again",
       "pairedLabel": "Front and back paired",
       "separate": "Separate",
       "pairPrompt": "Is one of these its back label?",
@@ -386,13 +387,15 @@
       "rereadFailed": "Couldn't re-read that bottle.",
       "saved_one": "Added {{count}} wine to your diary.",
       "saved_other": "Added {{count}} wines to your diary.",
-      "savedWithFailures": "Added {{ok}} to your diary, {{failed}} couldn't be saved."
+      "savedWithFailures": "Added {{ok}} to your diary, {{failed}} couldn't be saved.",
+      "partlySaved": "Saved: {{ok}}. Still in this batch: {{left}}."
     },
     "errors": {
       "photoGone": "That photo is no longer available",
       "uploadFailed": "Couldn't upload this photo",
       "readFailed": "Couldn't read this photo",
-      "sortTimeout": "Sorting front and back labels took too long"
+      "sortTimeout": "Sorting front and back labels took too long",
+      "notSaved": "Not saved yet. Check your connection and save again."
     },
     "photoGone": "That photo is no longer available",
     "photoTimeout": "Reading that photo took too long"

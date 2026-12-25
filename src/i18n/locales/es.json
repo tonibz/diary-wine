@@ -340,6 +340,7 @@
       "fromPhoto": "de la foto",
       "discard": "Descartar",
       "rereading": "Leyéndola otra vez…",
+      "readAgain": "Volver a leer",
       "pairedLabel": "Frontal y contraetiqueta emparejadas",
       "separate": "Separar",
       "pairPrompt": "¿Alguna de estas es su contraetiqueta?",
@@ -386,13 +387,15 @@
       "rereadFailed": "No he podido volver a leer esa botella.",
       "saved_one": "He añadido {{count}} vino a tu diario.",
       "saved_other": "He añadido {{count}} vinos a tu diario.",
-      "savedWithFailures": "He añadido {{ok}} a tu diario; {{failed}} no se han podido guardar."
+      "savedWithFailures": "He añadido {{ok}} a tu diario; {{failed}} no se han podido guardar.",
+      "partlySaved": "Guardados: {{ok}}. Pendientes en este lote: {{left}}."
     },
     "errors": {
       "photoGone": "Esa foto ya no está disponible",
       "uploadFailed": "No he podido subir esta foto",
       "readFailed": "No he podido leer esta foto",
-      "sortTimeout": "He tardado demasiado ordenando frontales y contraetiquetas"
+      "sortTimeout": "He tardado demasiado ordenando frontales y contraetiquetas",
+      "notSaved": "Aún no se ha guardado. Comprueba la conexión y vuelve a guardar."
     },
     "photoGone": "Esa foto ya no está disponible",
     "photoTimeout": "He tardado demasiado en leer esa foto"
