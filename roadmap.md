@@ -20,3 +20,6 @@
 - [x] Prices printed in thousands, whole-word grape matching, add-screen draft and required name, whole label photos.
 - [ ] Verify the signed-in screens of this batch in the running app (blocked: no account session for the agent, and test users are not allowed).
 
+
+- [x] Look and feel: research inspiration (wine apps, Pinterest boards) and draw three style boards in Files (moodboards/).
+- [ ] Look and feel: redesign the app in the chosen style (blocked: waiting for the owner to pick a direction).
