@@ -14,3 +14,9 @@
 - [x] Connect the menu history screen to the new `menus` keys and shared date formatter.
 - [x] Replace the server error page copy with the requested bilingual text.
 - [x] Compare English and Spanish translation key sets and report any differences.
+
+- [x] Usage limits: metering table, limit check, and the check wired into the four model calls with their own messages.
+- [x] Wine-list scans: parallel upload and reading, page-based order, progress bar, "see the wines read so far".
+- [x] Prices printed in thousands, whole-word grape matching, add-screen draft and required name, whole label photos.
+- [ ] Verify the signed-in screens of this batch in the running app (blocked: no account session for the agent, and test users are not allowed).
+
