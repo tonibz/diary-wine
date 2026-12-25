@@ -35,7 +35,7 @@ function EvalPage() {
   const [stopping, setStopping] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, input: 0, output: 0 });
   const [errors, setErrors] = useState<string[]>([]);
-  const data = query.data;
+  const data = query.data?.available ? query.data : undefined;
   const columns: Column[] = [...EVAL_CONDITIONS, "Judge"];
   const eligible = (column: Column) => (data?.recognitions ?? []).filter((r) => column !== "A_current_front_back" || r.hasBack);
   const completed = (column: Column) => new Set(column === "Judge" ? data?.judgements.map((j) => j.recognition_id) : data?.runs.filter((r) => r.condition === column).map((r) => r.recognition_id));
@@ -77,6 +77,7 @@ function EvalPage() {
       <h1 className="font-serif text-2xl">Recognition evaluation</h1>
       {data && <p className="text-sm text-muted-foreground">{data.recognitions.length} eligible recognitions · {data.recognitions.filter((r) => r.hasBack).length} with back photos</p>}
     </header>
+    {query.data && !query.data.available && <p role="status" className="text-sm text-muted-foreground">Not available.</p>}
     {query.isPending && <p role="status">Loading evaluation records…</p>}
     {query.isError && <div role="alert" className="text-destructive space-y-2"><p>{toError(query.error).message}</p><Button variant="outline" onClick={() => query.refetch()}><RefreshCw />Retry</Button></div>}
     {data && <>

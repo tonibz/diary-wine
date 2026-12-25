@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { storagePhotoPath } from "./eval-utils";
+import { isOwner } from "./owner.server";
 
 export const exportPhotoManifest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    if (context.userId !== "776825b4-a6aa-4280-bcc4-09ee5cc82d79") {
+    if (!isOwner(context.userId)) {
       throw new Error("No autorizado");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
