@@ -21,7 +21,7 @@ export const classifyLabelSides = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<ClassifyResult> => {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) return { ok: false, error: "ANTHROPIC_API_KEY is not configured" };
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     const content: Array<Record<string, unknown>> = [];
     for (let i = 0; i < data.paths.length; i++) {
@@ -37,7 +37,7 @@ export const classifyLabelSides = createServerFn({ method: "POST" })
     content.push({ type: "text", text: CLASSIFY_PROMPT(data.paths.length) });
 
     // Sorting fronts from backs is a comparison-sized call and counts as one.
-    const quota = await consumeAiQuota(supabase, "compare", "classifyLabelSides");
+    const quota = await consumeAiQuota(userId, "compare", "classifyLabelSides");
     if (!quota.allowed) {
       return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], code: quota.code };
     }

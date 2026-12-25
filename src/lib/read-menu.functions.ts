@@ -48,7 +48,7 @@ export const readMenuPage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<ReadMenuPageResult> => {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) return { ok: false, error: "The wine-reading service is not configured", raw: null };
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     const dl = await supabase.storage.from("wine-photos").download(data.photoPath);
     if (dl.error || !dl.data) {
@@ -57,7 +57,7 @@ export const readMenuPage = createServerFn({ method: "POST" })
     const b64 = Buffer.from(await dl.data.arrayBuffer()).toString("base64");
 
     // One unit per page, spent only when the model is really about to be called.
-    const quota = await consumeAiQuota(supabase, "menu_page", "readMenuPage");
+    const quota = await consumeAiQuota(userId, "menu_page", "readMenuPage");
     if (!quota.allowed) {
       return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], raw: null, code: quota.code };
     }

@@ -1,5 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import { captureServerError, type ServerEventOptions } from "@/lib/sentry.server";
 import { withTimeout } from "@/lib/with-timeout";
 import {
@@ -16,8 +14,22 @@ type SendEvent = (
   options?: ServerEventOptions,
 ) => Promise<void>;
 
-/** Replaceable in tests; production uses the real sender and a 3 s ceiling. */
-export type QuotaDeps = { send?: SendEvent; alertTimeoutMs?: number; now?: Date };
+/** The one database call this module makes, with the service-role client. */
+type QuotaRpc = (fn: "consume_ai_quota", args: { _user_id: string; _kind: QuotaKind }) => PromiseLike<{ data: unknown; error: unknown }>;
+export type QuotaAdmin = { rpc: QuotaRpc };
+
+/**
+ * Replaceable in tests; production uses the real sender, a 3 s ceiling and the
+ * service-role client, loaded inside the call so it never reaches the browser.
+ */
+export type QuotaDeps = { send?: SendEvent; alertTimeoutMs?: number; now?: Date; loadAdmin?: () => Promise<QuotaAdmin> };
+
+async function loadServiceRoleClient(): Promise<QuotaAdmin> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // Touching the client builds it now, so a missing key fails here, inside the check.
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as QuotaRpc;
+  return { rpc };
+}
 
 /**
  * Tell Sentry that app-wide usage is near, or at, the daily cap. Awaited
@@ -51,26 +63,33 @@ export async function sendQuotaAlert(
 }
 
 /**
- * Spend one unit of the caller's daily allowance. Must run with the user's own
- * client (the database function reads auth.uid()), immediately before the model
- * request and after any cache lookup, so a cache hit costs nothing.
+ * Spend one unit of the caller's daily allowance. `userId` must be the verified
+ * id from requireSupabaseAuth's context, never from request input. The database
+ * function only runs for the service role, so it is called with that client.
+ * Call it immediately before the model request and after any cache lookup, so a
+ * cache hit costs nothing.
  *
- * If the check itself fails or stalls, the answer is "do not call the model":
+ * If the check itself fails or stalls, or the service-role client is not
+ * configured, the answer is "do not call the model":
  * an unmetered call is worse than a retry. The failure goes to Sentry.
  *
  * Only the outcome leaves this function: the app-wide count and the alert in
  * the database reply are used here and never returned towards the browser.
  */
 export async function consumeAiQuota(
-  supabase: Pick<SupabaseClient<Database>, "rpc">,
+  userId: string,
   kind: QuotaKind,
   where: string,
   deps: QuotaDeps = {},
 ): Promise<QuotaOutcome> {
   const send = deps.send ?? captureServerError;
   try {
+    if (!userId) throw new Error("consumeAiQuota needs the verified user id");
     const { data, error } = await withTimeout(
-      (async () => await supabase.rpc("consume_ai_quota", { _kind: kind }))(),
+      (async () => {
+        const admin = await (deps.loadAdmin ?? loadServiceRoleClient)();
+        return await admin.rpc("consume_ai_quota", { _user_id: userId, _kind: kind });
+      })(),
       10_000,
       "The usage check took too long",
     );

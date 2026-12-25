@@ -189,7 +189,7 @@ export const recogniseLabel = createServerFn({ method: "POST" })
     }
 
     // After the cache lookup, so a cache hit costs nothing; before the model.
-    const quota = await consumeAiQuota(supabase, "label", "recogniseLabel");
+    const quota = await consumeAiQuota(userId, "label", "recogniseLabel");
     if (!quota.allowed) {
       return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], code: quota.code };
     }

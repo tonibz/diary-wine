@@ -31,7 +31,7 @@ export const compareLabels = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<CompareLabelsResult> => {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) return { ok: false, error: "ANTHROPIC_API_KEY is not configured" };
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     const content: Array<Record<string, unknown>> = [];
     // Candidate first, then the new photo — the prompt refers to them in that order.
@@ -46,7 +46,7 @@ export const compareLabels = createServerFn({ method: "POST" })
     }
     content.push({ type: "text", text: COMPARE_LABELS_PROMPT });
 
-    const quota = await consumeAiQuota(supabase, "compare", "compareLabels");
+    const quota = await consumeAiQuota(userId, "compare", "compareLabels");
     if (!quota.allowed) {
       return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], code: quota.code };
     }
