@@ -130,6 +130,7 @@ function AddPage() {
   const [priceContext, setPriceContext] = useState("");
   const [grapeInput, setGrapeInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [refCheck, setRefCheck] = useState<ReferenceOutcome | null>(null);
   const [referenceValues, setReferenceValues] = useState<Record<string, unknown>>({});
   const [mergePrompt, setMergePrompt] = useState<{
@@ -648,12 +649,14 @@ function AddPage() {
   }
 
   async function onSave() {
+    if (draftClosed.current || savingRef.current) return;
     if (!bottle.name.trim()) {
       toast.error(t("add.toast.nameRequired"));
       setNameInvalid(true);
       focusName();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       const { data: userRes } = await supabase.auth.getUser();
@@ -716,13 +719,18 @@ function AddPage() {
       toast.error(e instanceof Error ? e.message : t("add.toast.saveFailed"));
     } finally {
       // Also when the "same wine?" dialog opens: it is modal and saves on its own.
-      setSaving(false);
+      // After a successful save, stay disabled until navigation replaces this screen.
+      if (!draftClosed.current) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   }
 
   async function confirmMerge(sameWine: boolean) {
-    if (!mergePrompt) return;
+    if (draftClosed.current || savingRef.current || !mergePrompt) return;
     const { candidate, draft, visual, shadow } = mergePrompt;
+    savingRef.current = true;
     setMergePrompt(null);
     setSaving(true);
     try {
@@ -739,7 +747,10 @@ function AddPage() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("add.toast.saveFailed"));
     } finally {
-      setSaving(false);
+      if (!draftClosed.current) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   }
 
