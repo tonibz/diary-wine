@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { CLASSIFY_PROMPT } from "@/lib/classify-label-prompt";
+import { consumeAiQuota, QUOTA_ERROR_TEXT } from "@/lib/ai-quota.server";
+import type { QuotaCode } from "@/lib/ai-quota";
 
 const Input = z.object({
   paths: z.array(z.string().min(1)).min(1).max(12),
@@ -11,7 +13,7 @@ export type LabelSide = "front" | "back";
 
 export type ClassifyResult =
   | { ok: true; sides: Array<{ side: LabelSide; reason: string | null }> }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: QuotaCode };
 
 export const classifyLabelSides = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -33,6 +35,12 @@ export const classifyLabelSides = createServerFn({ method: "POST" })
       });
     }
     content.push({ type: "text", text: CLASSIFY_PROMPT(data.paths.length) });
+
+    // Sorting fronts from backs is a comparison-sized call and counts as one.
+    const quota = await consumeAiQuota(supabase, "compare", "classifyLabelSides");
+    if (!quota.allowed) {
+      return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], code: quota.code };
+    }
 
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {

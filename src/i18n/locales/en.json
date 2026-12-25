@@ -1,4 +1,9 @@
 {
+  "quota": {
+    "labelUser": "You've reached today's limit of label scans. You can still add this wine by hand.",
+    "menuUser": "You've reached today's limit of wine list pages. Try again tomorrow.",
+    "global": "Wine Diary is very busy right now. Try again in a while."
+  },
   "landing": {
     "signIn": "Sign in",
     "cta": "Start my diary",
@@ -166,6 +171,10 @@
   },
   "add": {
     "title": "Add a wine",
+    "draft": {
+      "restored": "We kept your unsaved wine.",
+      "startOver": "Start over"
+    },
     "fromWikipedia": "From Wikipedia",
     "guessedCheck": "Guessed, check it",
     "optional": "Optional",
@@ -195,6 +204,7 @@
       "bottle": "The bottle",
       "tasting": "Your tasting",
       "note": "A note to yourself",
+      "requiredHint": "Only the name is required.",
       "filledCount": "{{count}} of {{total}} filled in"
     },
     "field": {
@@ -267,6 +277,7 @@
       "savedDiary": "Saved to your diary.",
       "savedWishlist": "Added to your wishlist.",
       "nameRequired": "A name is needed, even a rough one.",
+      "hadBefore": "You've had this before. Added as a new tasting.",
       "saveFailed": "Save failed"
     },
     "readingFailed": "Could not read the uploaded photo",
@@ -554,6 +565,7 @@
       "startAnyway": "Read all {{count}} pages anyway",
       "longScanWarning": "{{count}} pages will take a while to read.",
       "longScanHint": "Keep this screen open: pages are saved as they're read.",
+      "seeSoFar": "See the wines read so far",
       "keepOpen": "Keep this screen open while I read.",
       "footnote": "Photos are only used to read the list.",
       "progress": {
@@ -561,6 +573,7 @@
         "preparing": "Getting ready…",
         "reading": "Reading page {{current}} of {{total}}…",
         "savingPage": "Saving page {{current}} of {{total}}…",
+        "pagesRead": "{{done}} of {{total}} pages read, {{count}} wines so far",
         "readingList": "Reading the list…"
       },
       "partial": {

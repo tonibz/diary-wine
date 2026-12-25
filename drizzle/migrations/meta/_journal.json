@@ -43,6 +43,13 @@
       "when": 1794450946795,
       "tag": "0005_match_decisions_shadow_similarity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798167394620,
+      "tag": "0006_ai_usage_quota",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,8 @@ import { checkAgainstReference } from "@/lib/appellation-check";
 import { captureClientError } from "@/lib/sentry-browser";
 import { errorFields, toError } from "@/lib/to-error";
 import type { LabelPairInput } from "./label-similarity";
+import { i18next } from "@/i18n";
+import { isQuotaBlock, quotaMessageKey, type QuotaBlockCode } from "@/lib/ai-quota";
 
 export const BULK_STORAGE_KEY = "wine-diary:bulk-import:v1";
 
@@ -265,7 +267,7 @@ export async function uploadPhoto(
 export async function recogniseItem(
   item: BulkItem,
   recognise: RecogniseFn,
-): Promise<Partial<BulkItem>> {
+): Promise<Partial<BulkItem> & { quotaCode?: QuotaBlockCode }> {
   if (!item.photoPath) return { status: "failed", error: "Photo is no longer available" };
   const result = await withTimeout(
     recognise({ data: { photoPath: item.photoPath, backPhotoPath: item.backPhotoPath } }),
@@ -276,6 +278,20 @@ export async function recogniseItem(
   const base: Partial<BulkItem> = { recognitionId: result.recognition_id ?? null };
 
   if (!result.ok) {
+    // Over the daily limit: its own message, and the caller stops reading more.
+    if (isQuotaBlock(result.code)) {
+      return {
+        ...base,
+        status: "failed",
+        error: i18next.t(quotaMessageKey(result.code, "label") ?? "quota.global"),
+        confidence: null,
+        quotaCode: result.code,
+      };
+    }
+    // The limit could not be checked, so the label was not read: an ordinary retry.
+    if (result.code === "quota_check_failed") {
+      return { ...base, status: "failed", error: i18next.t("bulk.errors.readFailed"), confidence: null };
+    }
     return { ...base, status: "failed", error: result.error, confidence: null };
   }
 

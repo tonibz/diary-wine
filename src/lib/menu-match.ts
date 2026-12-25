@@ -11,6 +11,7 @@ import type {
   MenuWineAttributes,
   ServingBasis,
 } from "@/lib/menu-parse";
+import { pagePosition } from "@/lib/menu-parse";
 
 /**
  * menu_scans / menu_items are user-private tables that hold what a restaurant
@@ -436,7 +437,11 @@ export async function appendMenuItems(args: {
   scanId: string;
   items: MenuParsedItem[];
   currency: string | null;
-  /** how many lines are already stored, so `position` keeps the reading order */
+  /**
+   * Where this page's lines start. Pages are read in parallel and finish in any
+   * order, so the caller passes pageNumber * 1000 and `position` still sorts in
+   * reading order. Older scans numbered their lines 0, 1, 2… and sort the same way.
+   */
   positionOffset: number;
 }): Promise<number> {
   if (!args.items.length) return 0;
@@ -469,6 +474,68 @@ export async function appendMenuItems(args: {
   return rows.length;
 }
 
+
+/** Fired when a scan that is still being read gains pages, so an open results screen reloads. */
+export const MENU_SCAN_UPDATED = "wine-diary:menu-scan-updated";
+
+/**
+ * After the pages have finished: give the scan the list's currency (only where
+ * it has none, or still has the one an earlier run set, so a currency the user
+ * picked is never overwritten), then give it to every line saved without one.
+ */
+export async function settleScanCurrency(
+  scanId: string,
+  pageCurrency: string | null,
+  previous: string | null,
+): Promise<string | null> {
+  if (pageCurrency) {
+    const empty = await menuDb
+      .from("menu_scans")
+      .update({ currency: pageCurrency })
+      .eq("id", scanId)
+      .is("currency", null);
+    if (empty.error) throw empty.error;
+    if (previous && previous !== pageCurrency) {
+      const replaced = await menuDb
+        .from("menu_scans")
+        .update({ currency: pageCurrency })
+        .eq("id", scanId)
+        .eq("currency", previous);
+      if (replaced.error) throw replaced.error;
+    }
+  }
+  const { data, error } = await menuDb
+    .from("menu_scans")
+    .select("currency")
+    .eq("id", scanId)
+    .maybeSingle();
+  if (error) throw error;
+  const currency = (data as { currency: string | null } | null)?.currency ?? null;
+  if (currency) {
+    const filled = await menuDb
+      .from("menu_items")
+      .update({ currency })
+      .eq("menu_scan_id", scanId)
+      .is("currency", null);
+    if (filled.error) throw filled.error;
+  }
+  return currency;
+}
+
+/**
+ * Before a failed page is read again: remove whatever an earlier attempt may
+ * have stored for it (a save that timed out can still have landed), so a retry
+ * never doubles a page. Only this page's own position range is touched.
+ */
+export async function deletePageItems(scanId: string, pageNumber: number): Promise<void> {
+  const { error } = await menuDb
+    .from("menu_items")
+    .delete()
+    .eq("menu_scan_id", scanId)
+    .gte("position", pagePosition(pageNumber))
+    .lt("position", pagePosition(pageNumber + 1));
+  if (error) throw error;
+}
 
 /** Fix or discard a line the photo cut off. */
 export async function updateMenuItem(

@@ -39,6 +39,7 @@ Never guess the serving size from how large or small the number is.
 
 Menus often annotate wines with markers such as (organic), (biodynamic), (natural), (vegan), or their equivalents like ecologico, biologico, biodinamico, vin naturel. Return these in the attributes array and REMOVE them from the name. The name must contain only the wine's own name.
 Prices may use a decimal comma: 20,00 means 20.00 and 24,50 means 24.50.
+If the list states that prices are in thousands (for example "x1000", "in thousands", "prices in 000s"), return "price_multiplier": 1000 at the top level and leave the amounts as printed. Otherwise return 1.
 Currency symbols: EUR for the euro sign, USD for the dollar sign, GBP for the pound sign. If no symbol appears anywhere, infer the currency from the language and region of the menu; if still unclear return null rather than guessing.
 Some lists print no prices at all. That is fine, return null.
 Many lists print a cellar reference number at the start of each line. That is not a vintage and not a price. A vintage is a year between 1900 and now and normally appears at the end of the description.

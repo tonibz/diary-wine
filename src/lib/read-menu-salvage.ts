@@ -9,6 +9,8 @@ export type SalvageResult = {
   items: Array<Record<string, unknown>>;
   skipped_count: number;
   skipped_categories: string[];
+  /** as the model returned it; validated to 1 or 1000 where it is applied */
+  price_multiplier: number | null;
   truncated: boolean;
 };
 
@@ -90,6 +92,7 @@ export function parseMenuJson(text: string): SalvageResult | null {
           ? Math.round(parsed.skipped_count)
           : 0,
       skipped_categories: stringArray(parsed.skipped_categories),
+      price_multiplier: typeof parsed.price_multiplier === "number" ? parsed.price_multiplier : null,
       truncated: false,
     };
   } catch {
@@ -101,6 +104,7 @@ export function parseMenuJson(text: string): SalvageResult | null {
       items,
       skipped_count: Math.max(0, Math.round(topLevelNumber(cleaned, "skipped_count") ?? 0)),
       skipped_categories: [],
+      price_multiplier: topLevelNumber(cleaned, "price_multiplier"),
       truncated: true,
     };
   }

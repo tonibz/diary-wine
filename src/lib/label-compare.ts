@@ -4,11 +4,12 @@ import { i18next } from "@/i18n";
 import { captureClientError } from "@/lib/sentry-browser";
 import { errorFields, toError } from "@/lib/to-error";
 import type { LabelComparison } from "@/lib/compare-labels.functions";
+import { isQuotaBlock } from "@/lib/ai-quota";
 
 export type CompareFn = (args: {
   data: { candidatePath: string; newPath: string };
 }) => Promise<
-  { ok: true; data: LabelComparison } | { ok: false; error: string }
+  { ok: true; data: LabelComparison } | { ok: false; error: string; code?: string }
 >;
 
 /** Storage paths only: a legacy full URL cannot be downloaded server-side. */
@@ -70,6 +71,8 @@ export async function compareLabelsVisually(
       i18next.t("dupe.compareTimeout"),
     );
     if (!res.ok) {
+      // Over the daily limit: not a fault. Fall through to asking the user.
+      if (isQuotaBlock(res.code)) return null;
       console.error("compare-labels failed", res.error);
       captureClientError(new Error(`compare-labels failed: ${res.error}`), { area: "label-compare" });
       return null;

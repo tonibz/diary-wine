@@ -276,7 +276,7 @@ function EntryDetail() {
     <div className="pb-12">
       <div className="relative">
         {photoUrl ? (
-          <img src={photoUrl} alt={w?.name ?? t("entry.wineAltFallback")} className="w-full h-64 object-cover" />
+          <img src={photoUrl} alt={w?.name ?? t("entry.wineAltFallback")} className="w-full max-h-[28rem] object-contain bg-parchment" />
         ) : (
           <div className="w-full h-40 bg-parchment flex items-center justify-center">
             <Wine className="text-primary/30" size={48} />
@@ -350,7 +350,7 @@ function EntryDetail() {
           <h2 className="font-serif text-lg mb-3">{t("entry.backLabel.title")}</h2>
           {backPhotoUrl ? (
             <div className="relative">
-              <img src={backPhotoUrl} alt={t("entry.backLabel.alt")} className="w-full h-48 object-cover rounded-lg" />
+              <img src={backPhotoUrl} alt={t("entry.backLabel.alt")} className="w-full max-h-96 object-contain rounded-lg bg-parchment" />
               <button onClick={removeBackPhoto} className="absolute top-2 right-2 bg-background/90 rounded-full p-1">
                 <X size={16} />
               </button>

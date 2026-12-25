@@ -4,6 +4,7 @@ import { errorFields, toError } from "@/lib/to-error";
 import { withTimeout } from "@/lib/with-timeout";
 import { withValidSession } from "@/lib/session-guard";
 import { normalise, type DiaryWine, type MenuItemRow } from "@/lib/menu-match";
+import { grapeKeyInText, wholeWordInText } from "@/lib/grape-match";
 import { i18next } from "@/i18n";
 import { wineTypeLabel } from "@/lib/wine-type";
 import { toDate } from "@/lib/format";
@@ -285,10 +286,16 @@ export function scoreItem(
 
   // The parser doesn't return region/country columns, so recognise them from
   // the printed words, plus anything the appellation reference told us.
-  const findInText = (facet: Facet) => {
+  // Whole words only. For grapes, the words must not just be part of a longer
+  // grape on the line ("sauvignon" inside "cabernet sauvignon").
+  const findInText = (facet: Facet, asGrape = false) => {
     let best: ReturnType<typeof facetHit> = null;
     for (const key of facet.weight.keys()) {
-      if (key.length < 4 || !text.includes(key)) continue;
+      if (key.length < 4) continue;
+      const found = asGrape
+        ? grapeKeyInText(key, text, grapes, facet.weight.keys())
+        : wholeWordInText(key, text);
+      if (!found) continue;
       const hit = facetHit(facet, key);
       if (hit && (!best || hit.share > best.share)) best = hit;
     }
@@ -299,7 +306,7 @@ export function scoreItem(
     .map((g) => facetHit(profile.grapes, g))
     .filter((h): h is NonNullable<typeof h> => !!h)
     .sort((a, b) => b.share - a.share);
-  const grapeHit = grapeHits[0] ?? findInText(profile.grapes);
+  const grapeHit = grapeHits[0] ?? findInText(profile.grapes, true);
   const regionHit = findInText(profile.regions);
   const countryHit = findInText(profile.countries);
   const typeHit = wine_type ? facetHit(profile.types, wine_type) : null;

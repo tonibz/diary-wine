@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { clearAllAddDrafts } from "@/lib/add-draft";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,8 @@ function SettingsPage() {
   }
 
   async function signOut() {
+    // No unsaved wine is left behind on this device.
+    clearAllAddDrafts(window.localStorage);
     await supabase.auth.signOut();
     navigate({ to: "/auth" });
   }
@@ -132,6 +135,7 @@ function SettingsPage() {
       const result = await runDeleteAccount();
       if (!result.ok) throw new Error(result.error);
       toast.success(t("settings.deleteDone"));
+      clearAllAddDrafts(window.localStorage);
       await supabase.auth.signOut();
       navigate({ to: "/auth" });
     } catch {

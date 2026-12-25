@@ -48,6 +48,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { withTimeout } from "@/lib/with-timeout";
+import { errorFields, toError } from "@/lib/to-error";
+import { captureClientError } from "@/lib/sentry-browser";
 import { useTranslation } from "react-i18next";
 import { i18next } from "@/i18n";
 
@@ -137,9 +139,26 @@ function BulkPage() {
     setItems((prev) => prev.filter((i) => i.id !== id));
   }
 
+  /** Whatever happens while reading, the progress screen never stays up on its own. */
   async function startProcessing() {
     setConfirmOpen(false);
-    const { data: userRes } = await supabase.auth.getUser();
+    try {
+      await runProcessing();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("bulk.errors.readFailed"));
+      captureClientError(toError(e), { area: "bulk.startProcessing", ...errorFields(e) });
+    } finally {
+      setCurrentThumb(null);
+      setPhase((p) => (p === "uploading" || p === "processing" ? "review" : p));
+    }
+  }
+
+  async function runProcessing() {
+    const { data: userRes } = await withTimeout(
+      supabase.auth.getUser(),
+      20_000,
+      t("bulk.errors.readFailed"),
+    );
     const uid = userRes.user!.id;
     const { data: profile } = await supabase
       .from("profiles")
@@ -198,14 +217,26 @@ function BulkPage() {
     /* ---- 4. read the labels, one bottle at a time ---- */
     setPhase("processing");
     const toRead = working.filter((w) => w.photoPath && !w.pairedIntoId && !isLooseBack(w));
+    // Set when the daily limit answers: no further reading is started, and
+    // everything already read is kept.
+    let quotaStop: string | null = null;
     for (let n = 0; n < toRead.length; n++) {
-      setCurrentIdx(n);
       const idx = working.findIndex((w) => w.id === toRead[n].id);
+      if (quotaStop) {
+        working[idx] = { ...working[idx], status: "failed", error: quotaStop };
+        continue;
+      }
+      setCurrentIdx(n);
       setCurrentThumb(working[idx].thumbUrl);
       setItems((prev) => prev.map((p) => (p.id === working[idx].id ? { ...p, status: "processing" } : p)));
       let merged: BulkItem;
       try {
-        merged = { ...working[idx], ...(await recogniseItem(working[idx], recognise)) } as BulkItem;
+        const { quotaCode, ...patch } = await recogniseItem(working[idx], recognise);
+        merged = { ...working[idx], ...patch } as BulkItem;
+        if (quotaCode) {
+          quotaStop = merged.error ?? t("quota.global");
+          toast.error(quotaStop, { duration: 10_000 });
+        }
       } catch (e) {
         merged = {
           ...working[idx],
@@ -215,6 +246,10 @@ function BulkPage() {
       }
       merged = await withMatches(merged, working);
       working[idx] = merged;
+      setItems([...working]);
+      saveProgress(working, "review");
+    }
+    if (quotaStop) {
       setItems([...working]);
       saveProgress(working, "review");
     }

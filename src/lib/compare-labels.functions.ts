@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { COMPARE_LABELS_PROMPT } from "@/lib/compare-labels-prompt";
+import { consumeAiQuota, QUOTA_ERROR_TEXT } from "@/lib/ai-quota.server";
+import type { QuotaCode } from "@/lib/ai-quota";
 
 const Input = z.object({
   candidatePath: z.string().min(1),
@@ -17,7 +19,7 @@ export type LabelComparison = {
 
 export type CompareLabelsResult =
   | { ok: true; data: LabelComparison }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: QuotaCode };
 
 /**
  * Visual duplicate check. Only called for the ambiguous text-similarity band,
@@ -43,6 +45,11 @@ export const compareLabels = createServerFn({ method: "POST" })
       });
     }
     content.push({ type: "text", text: COMPARE_LABELS_PROMPT });
+
+    const quota = await consumeAiQuota(supabase, "compare", "compareLabels");
+    if (!quota.allowed) {
+      return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], code: quota.code };
+    }
 
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {

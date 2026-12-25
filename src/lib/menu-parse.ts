@@ -401,3 +401,32 @@ export function normaliseMenuItem(it: Record<string, unknown>): MenuParsedItem {
 
 
 }
+
+/** Lists that print "x1000" state their prices in thousands. Only 1 or 1000 is ever accepted. */
+export function normalisePriceMultiplier(value: unknown): 1 | 1000 {
+  return value === 1000 || (typeof value === "string" && value.trim() === "1000") ? 1000 : 1;
+}
+
+const scaled = (amount: number, multiplier: number) => Math.round(amount * multiplier * 100) / 100;
+
+/**
+ * Apply the list's price multiplier to every stored amount, once. raw_text is
+ * left exactly as printed.
+ */
+export function applyPriceMultiplier(item: MenuParsedItem, multiplier: unknown): MenuParsedItem {
+  const m = normalisePriceMultiplier(multiplier);
+  if (m === 1) return item;
+  return {
+    ...item,
+    price: item.price === null ? null : scaled(item.price, m),
+    glass_price: item.glass_price === null ? null : scaled(item.glass_price, m),
+    prices: item.prices.map((p) => ({ ...p, amount: scaled(p.amount, m) })),
+  };
+}
+
+/**
+ * Position of a line: page first, then its place on the page. Pages are read in
+ * parallel and finish in any order; this keeps the printed order. Scans made
+ * before this numbered their lines 0, 1, 2… and still sort correctly.
+ */
+export const pagePosition = (pageNumber: number, index = 0) => pageNumber * 1000 + index;

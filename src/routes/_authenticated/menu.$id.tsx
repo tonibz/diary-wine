@@ -5,7 +5,13 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
-import { loadMenuScan, rematchScan, type MenuItemRow, type MenuScanRow } from "@/lib/menu-match";
+import {
+  loadMenuScan,
+  rematchScan,
+  MENU_SCAN_UPDATED,
+  type MenuItemRow,
+  type MenuScanRow,
+} from "@/lib/menu-match";
 import { MenuResults } from "@/components/MenuResults";
 import { ScanVenue } from "@/components/ScanVenue";
 import { withTimeout } from "@/lib/with-timeout";
@@ -41,6 +47,18 @@ function MenuScanDetail() {
 
 
   const [failure, setFailure] = useState<string | null>(null);
+  // Bumped when this scan, still being read on the scan screen's behalf, gains
+  // pages: the list reloads in place, with no spinner over what is shown.
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ scanId?: string }>).detail;
+      if (detail?.scanId === id) setRefresh((n) => n + 1);
+    };
+    window.addEventListener(MENU_SCAN_UPDATED, onUpdate);
+    return () => window.removeEventListener(MENU_SCAN_UPDATED, onUpdate);
+  }, [id]);
 
   useEffect(() => {
     let active = true;
@@ -94,7 +112,7 @@ function MenuScanDetail() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, refresh]);
 
 
   async function onRematch() {

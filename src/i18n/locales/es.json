@@ -1,4 +1,9 @@
 {
+  "quota": {
+    "labelUser": "Has llegado al límite de etiquetas de hoy. Puedes añadir este vino a mano.",
+    "menuUser": "Has llegado al límite de páginas de carta de hoy. Vuelve a probar mañana.",
+    "global": "Wine Diary está muy ocupado ahora mismo. Prueba otra vez en un rato."
+  },
   "landing": {
     "signIn": "Entrar",
     "cta": "Empezar mi diario",
@@ -166,6 +171,10 @@
   },
   "add": {
     "title": "Apuntar un vino",
+    "draft": {
+      "restored": "Hemos guardado el vino que dejaste a medias.",
+      "startOver": "Empezar de cero"
+    },
     "fromWikipedia": "De Wikipedia",
     "guessedCheck": "Deducido, compruébalo",
     "optional": "Opcional",
@@ -195,6 +204,7 @@
       "bottle": "La botella",
       "tasting": "Tu cata",
       "note": "Una nota para ti",
+      "requiredHint": "Solo el nombre es obligatorio.",
       "filledCount": "{{count}} de {{total}} rellenados"
     },
     "field": {
@@ -267,6 +277,7 @@
       "savedDiary": "Guardado en tu diario.",
       "savedWishlist": "Añadido a tu lista de por probar.",
       "nameRequired": "Hace falta un nombre, aunque sea aproximado.",
+      "hadBefore": "Ya lo habías probado. Añadido como una cata nueva.",
       "saveFailed": "No se pudo guardar"
     },
     "readingFailed": "No he podido leer la foto que has subido",
@@ -554,6 +565,7 @@
       "startAnyway": "Leer las {{count}} páginas de todos modos",
       "longScanWarning": "{{count}} páginas tardarán un rato en leerse.",
       "longScanHint": "Mantén esta pantalla abierta: las páginas se guardan a medida que se leen.",
+      "seeSoFar": "Ver los vinos leídos hasta ahora",
       "keepOpen": "Mantén esta pantalla abierta mientras leo.",
       "footnote": "Las fotos solo se usan para leer la carta.",
       "progress": {
@@ -561,6 +573,7 @@
         "preparing": "Preparando…",
         "reading": "Leyendo la página {{current}} de {{total}}…",
         "savingPage": "Guardando la página {{current}} de {{total}}…",
+        "pagesRead": "{{done}} de {{total}} páginas leídas, {{count}} vinos hasta ahora",
         "readingList": "Leyendo la carta…"
       },
       "partial": {

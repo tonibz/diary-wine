@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canonicalCountry } from "@/lib/country-name";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,6 +21,7 @@ import {
   findBestMatch,
   findOrCreateVintage,
   fillEmptyWineFields,
+  hasTastedWine,
   logAlias,
   logDecision,
   type MatchDecision,
@@ -64,6 +65,11 @@ import { useTranslation } from "react-i18next";
 import { wineTypeOptions } from "@/lib/wine-type";
 import { i18next } from "@/i18n";
 import type { LabelPairInput } from "@/lib/label-similarity";
+import { useAuth } from "@/lib/auth-context";
+import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
+import { clearAddDraft, readAddDraft, writeAddDraft, type AddDraft } from "@/lib/add-draft";
+import { captureClientError } from "@/lib/sentry-browser";
+import { errorFields, toError } from "@/lib/to-error";
 
 export const Route = createFileRoute("/_authenticated/add")({
   head: () => ({ meta: [{ title: `${i18next.t("add.title")} — Wine Diary` }, { name: "description", content: i18next.t("add.title") }] }),
@@ -96,6 +102,10 @@ function AddPage() {
   const libraryRef = useRef<HTMLInputElement>(null);
   const backCameraRef = useRef<HTMLInputElement>(null);
   const backLibraryRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const { user } = useAuth();
+  const uid = user?.id ?? null;
+  const [nameInvalid, setNameInvalid] = useState(false);
 
   const [photoDisplayUrl, setPhotoDisplayUrl] = useState<string | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
@@ -133,6 +143,145 @@ function AddPage() {
   } | null>(null);
 
   const tasted = status === "tasted";
+
+  /* ---- unsaved form, kept in this browser per user ---- */
+  const currentDraft = (): AddDraft => ({
+    bottle,
+    photoPath,
+    backPhotoPath,
+    recognitionId,
+    modelData,
+    inferredFields,
+    dataSource,
+    referenceValues,
+    status,
+    rating,
+    tastedOn,
+    tastedFromPhoto,
+    place,
+    placeFromPhoto,
+    company,
+    notes,
+    pricePaid,
+    priceCurrency,
+    priceContext,
+  });
+  const latestDraft = useRef<AddDraft | null>(null);
+  latestDraft.current = currentDraft();
+  const draftReady = useRef(false);
+  /** true once the wine is saved: nothing may write the draft back after that */
+  const draftClosed = useRef(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+
+  function startOver() {
+    if (uid) clearAddDraft(window.localStorage, uid);
+    setPhotoDisplayUrl(null);
+    setPhotoPath(null);
+    setBackPhotoDisplayUrl(null);
+    setBackPhotoPath(null);
+    setBottle(emptyBottle);
+    setDataSource("user");
+    setInferredFields([]);
+    setRecognitionId(null);
+    setModelData(null);
+    setStatus("tasted");
+    setRating(0);
+    setTastedOn(format(new Date(), "yyyy-MM-dd"));
+    setTastedFromPhoto(false);
+    setPlace("");
+    setPlaceFromPhoto(false);
+    setCompany("");
+    setNotes("");
+    setPricePaid("");
+    setPriceCurrency(localeCurrency());
+    setPriceContext("");
+    setGrapeInput("");
+    setRefCheck(null);
+    setReferenceValues({});
+    setNameInvalid(false);
+  }
+
+  // Restore on return. Photos are signed again from their paths: a signed URL
+  // is never stored.
+  useEffect(() => {
+    if (!uid || draftReady.current) return;
+    draftReady.current = true;
+    let alive = true;
+    const kept = readAddDraft(window.localStorage, uid);
+    if (kept) {
+      setBottle({ ...emptyBottle, ...kept.bottle });
+      setPhotoPath(kept.photoPath);
+      setBackPhotoPath(kept.backPhotoPath);
+      setRecognitionId(kept.recognitionId);
+      setModelData((kept.modelData as RecognitionData | null) ?? null);
+      setInferredFields(kept.inferredFields ?? []);
+      setDataSource(kept.dataSource ?? "user");
+      setReferenceValues(kept.referenceValues ?? {});
+      setStatus(kept.status === "interested" ? "interested" : "tasted");
+      setRating(kept.rating ?? 0);
+      if (kept.tastedOn) setTastedOn(kept.tastedOn);
+      setTastedFromPhoto(!!kept.tastedFromPhoto);
+      setPlace(kept.place ?? "");
+      setPlaceFromPhoto(!!kept.placeFromPhoto);
+      setCompany(kept.company ?? "");
+      setNotes(kept.notes ?? "");
+      setPricePaid(kept.pricePaid ?? "");
+      if (kept.priceCurrency) setPriceCurrency(kept.priceCurrency);
+      setPriceContext(kept.priceContext ?? "");
+      toast(t("add.draft.restored"), {
+        duration: 10_000,
+        action: { label: t("add.draft.startOver"), onClick: startOver },
+      });
+      if (kept.photoPath || kept.backPhotoPath) {
+        withTimeout(getSignedPhotoUrls([kept.photoPath, kept.backPhotoPath]), 15_000)
+          .then(([front, back]) => {
+            if (!alive) return;
+            setPhotoDisplayUrl(front ?? null);
+            setBackPhotoDisplayUrl(back ?? null);
+          })
+          .catch((e: unknown) => {
+            // The wine is still restored; only the preview is missing.
+            captureClientError(toError(e), { area: "add.draft.sign", ...errorFields(e) });
+          });
+      }
+    }
+    setDraftLoaded(true);
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
+
+  // Keep it, debounced, on every change.
+  useEffect(() => {
+    if (!uid || !draftLoaded || draftClosed.current) return;
+    const id = window.setTimeout(() => {
+      if (!draftClosed.current && latestDraft.current) {
+        writeAddDraft(window.localStorage, uid, latestDraft.current);
+      }
+    }, 500);
+    return () => window.clearTimeout(id);
+  }, [
+    uid, draftLoaded, bottle, photoPath, backPhotoPath, recognitionId, modelData, inferredFields,
+    dataSource, referenceValues, status, rating, tastedOn, tastedFromPhoto, place, placeFromPhoto,
+    company, notes, pricePaid, priceCurrency, priceContext,
+  ]);
+
+  // Leaving inside the debounce window must not lose the last keystrokes.
+  useEffect(() => {
+    if (!uid) return;
+    return () => {
+      if (draftReady.current && !draftClosed.current && latestDraft.current) {
+        writeAddDraft(window.localStorage, uid, latestDraft.current);
+      }
+    };
+  }, [uid]);
+
+  function focusName() {
+    const el = nameRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.focus({ preventScroll: true });
+  }
 
   // Fields the model worked out rather than read — the ones most worth checking.
   const inferredSet = new Set(inferredFields.map((f) => f.trim().toLowerCase()));
@@ -229,6 +378,12 @@ function AddPage() {
         t("add.toast.readTimeout"),
       );
       if (result.recognition_id) setRecognitionId(result.recognition_id);
+      // Over today's limit: say so plainly. The photo is kept and the form works by hand.
+      if (!result.ok && isQuotaBlock(result.code)) {
+        toast.error(t(quotaMessageKey(result.code, "label") ?? "quota.global"));
+        setDataSource("user");
+        return;
+      }
       if (result.ok && result.data.confidence >= 0.6) {
         setModelData(result.data);
         setBottle({
@@ -278,6 +433,10 @@ function AddPage() {
           t("add.toast.readTimeout"),
         );
         if (result.recognition_id) setRecognitionId(result.recognition_id);
+        if (!result.ok && isQuotaBlock(result.code)) {
+          toast.error(t(quotaMessageKey(result.code, "label") ?? "quota.global"));
+          return;
+        }
         if (result.ok && result.data.confidence >= 0.6) {
           setModelData(result.data);
           setBottle((b) => ({
@@ -382,28 +541,41 @@ function AddPage() {
     visual?: VisualVerdict | null,
     shadow?: LabelPairInput | null,
   ) {
-    // Alias log (every save)
-    await logAlias(wineId, draft.name, draft.producer, draft.data_source, uid);
-    // Decision log
-    await logDecision(
-      uid,
-      draft.name,
-      draft.producer,
-      draft.vintage,
-      { id: candidate?.id ?? null, score: candidate?.score ?? null },
-      decision,
-      visual
-        ? {
-            same_wine: visual.comparison.same_wine,
-            confidence: visual.comparison.confidence,
-            reason: visual.comparison.reason,
-          }
-        : null,
-      shadow,
-    );
-
-    // Find or create the vintage row underneath the wine
-    const vintageId = await findOrCreateVintage(wineId, draft.vintage, draft.alcohol_percent);
+    // The alias log, the decision log and the vintage row do not depend on each
+    // other, so they run together. A failed log goes to Sentry and never blocks
+    // the save; a failed vintage does, because the entry hangs from it.
+    const quietly = (area: string) => (e: unknown) => {
+      captureClientError(toError(e), { area, ...errorFields(e) });
+      return null;
+    };
+    // Matched to a wine this user has already tasted? Only changes the wording
+    // of the success message, so a failed check just means the usual message.
+    const mergedIntoExisting = !!candidate && candidate.id === wineId;
+    const [, , vintageId, hadBefore] = await Promise.all([
+      logAlias(wineId, draft.name, draft.producer, draft.data_source, uid).catch(
+        quietly("add.logAlias"),
+      ),
+      logDecision(
+        uid,
+        draft.name,
+        draft.producer,
+        draft.vintage,
+        { id: candidate?.id ?? null, score: candidate?.score ?? null },
+        decision,
+        visual
+          ? {
+              same_wine: visual.comparison.same_wine,
+              confidence: visual.comparison.confidence,
+              reason: visual.comparison.reason,
+            }
+          : null,
+        shadow,
+      ).catch(quietly("add.logDecision")),
+      findOrCreateVintage(wineId, draft.vintage, draft.alcohol_percent),
+      tasted && mergedIntoExisting
+        ? withTimeout(hasTastedWine(wineId, uid), 10_000).catch(quietly("add.hadBefore"))
+        : Promise.resolve(false),
+    ]);
 
     // Create entry
     const { data: entry, error: entryErr } = await supabase.from("entries").insert({
@@ -422,6 +594,10 @@ function AddPage() {
       price_context: (priceContext || null) as never,
     }).select("id").single();
     if (entryErr) throw entryErr;
+
+    // Saved: the kept form has done its job.
+    draftClosed.current = true;
+    clearAddDraft(window.localStorage, uid);
 
     if (recognitionId && modelData) {
       const m = modelData as unknown as Record<string, unknown>;
@@ -456,7 +632,13 @@ function AddPage() {
 
 
     // The wine is saved: the message is success, whatever the profile recompute does.
-    toast.success(tasted ? t("add.toast.savedDiary") : t("add.toast.savedWishlist"));
+    toast.success(
+      !tasted
+        ? t("add.toast.savedWishlist")
+        : hadBefore
+          ? t("add.toast.hadBefore")
+          : t("add.toast.savedDiary"),
+    );
     if (tasted) recomputeTasteProfileSafely(uid, "/add");
     navigate({ to: "/entry/$id", params: { id: entry.id } });
   }
@@ -464,6 +646,8 @@ function AddPage() {
   async function onSave() {
     if (!bottle.name.trim()) {
       toast.error(t("add.toast.nameRequired"));
+      setNameInvalid(true);
+      focusName();
       return;
     }
     setSaving(true);
@@ -526,6 +710,8 @@ function AddPage() {
       await finalizeSave(wineId, draft, uid, "auto_new", candidate);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("add.toast.saveFailed"));
+    } finally {
+      // Also when the "same wine?" dialog opens: it is modal and saves on its own.
       setSaving(false);
     }
   }
@@ -534,6 +720,7 @@ function AddPage() {
     if (!mergePrompt) return;
     const { candidate, draft, visual, shadow } = mergePrompt;
     setMergePrompt(null);
+    setSaving(true);
     try {
       const { data: userRes } = await supabase.auth.getUser();
       const uid = userRes.user!.id;
@@ -547,6 +734,7 @@ function AddPage() {
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("add.toast.saveFailed"));
+    } finally {
       setSaving(false);
     }
   }
@@ -588,7 +776,7 @@ function AddPage() {
       <div className="rounded-2xl bg-card p-4 shadow-notebook border border-border mb-5">
         {photoDisplayUrl ? (
           <div className="relative">
-            <img src={photoDisplayUrl} alt={t("add.photo.labelAlt")} className="w-full h-56 object-cover rounded-lg" />
+            <img src={photoDisplayUrl} alt={t("add.photo.labelAlt")} className="w-full max-h-96 object-contain rounded-lg bg-parchment" />
             <button
               onClick={() => { setPhotoDisplayUrl(null); setPhotoPath(null); }}
               className="absolute top-2 right-2 bg-background/90 rounded-full p-1"
@@ -636,7 +824,7 @@ function AddPage() {
         <div className="mt-3">
           {backPhotoDisplayUrl ? (
             <div className="relative">
-              <img src={backPhotoDisplayUrl} alt={t("add.photo.backAlt")} className="w-full h-36 object-cover rounded-lg" />
+              <img src={backPhotoDisplayUrl} alt={t("add.photo.backAlt")} className="w-full max-h-72 object-contain rounded-lg bg-parchment" />
               <button
                 onClick={() => { setBackPhotoDisplayUrl(null); setBackPhotoPath(null); }}
                 className="absolute top-2 right-2 bg-background/90 rounded-full p-1"
@@ -730,8 +918,23 @@ function AddPage() {
           <h2 className="text-lg font-serif text-foreground">{t("add.section.bottle")}</h2>
           <span className="text-xs text-muted-foreground">{t("add.section.filledCount", { count: bottleFieldsFilled, total: 9 })}</span>
         </div>
+        <p className="!mt-1 text-xs text-muted-foreground">{t("add.section.requiredHint")}</p>
 
-        <Field label={t("add.field.name")} hint={check("name")}><Input value={bottle.name} onChange={(e) => setBottle({ ...bottle, name: e.target.value })} /></Field>
+        <Field label={t("add.field.name")} hint={check("name")} required htmlFor="add-name">
+          <Input
+            id="add-name"
+            ref={nameRef}
+            required
+            aria-required="true"
+            aria-invalid={nameInvalid ? true : undefined}
+            className={nameInvalid ? "border-destructive focus-visible:ring-destructive" : undefined}
+            value={bottle.name}
+            onChange={(e) => {
+              if (e.target.value.trim()) setNameInvalid(false);
+              setBottle({ ...bottle, name: e.target.value });
+            }}
+          />
+        </Field>
         <Field label={t("add.field.producer")} hint={check("producer")}><Input value={bottle.producer} onChange={(e) => setBottle({ ...bottle, producer: e.target.value })} /></Field>
         <Field label={t("add.field.appellation")} hint={check("appellation")}><Input value={bottle.appellation} onChange={(e) => setBottle({ ...bottle, appellation: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
@@ -977,11 +1180,31 @@ export function PriceSection({
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  hint,
+  required,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  required?: boolean;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <Label className="text-sm text-muted-foreground">{label}</Label>
+        <Label htmlFor={htmlFor} className="text-sm text-muted-foreground">
+          {label}
+          {required && (
+            <span aria-hidden="true" className="text-primary">
+              {" "}
+              *
+            </span>
+          )}
+        </Label>
         {hint && <span className="text-[10px] uppercase tracking-wide text-primary/70">{hint}</span>}
       </div>
       {children}

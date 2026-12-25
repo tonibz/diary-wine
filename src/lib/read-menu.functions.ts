@@ -3,7 +3,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { MENU_PROMPT } from "./read-menu-prompt";
 import { parseMenuJson } from "./read-menu-salvage";
-import { normaliseMenuItem, normaliseCurrency, type MenuParsedItem } from "./menu-parse";
+import {
+  applyPriceMultiplier,
+  normaliseMenuItem,
+  normaliseCurrency,
+  type MenuParsedItem,
+} from "./menu-parse";
+import { consumeAiQuota, QUOTA_ERROR_TEXT } from "./ai-quota.server";
+import type { QuotaCode } from "./ai-quota";
 
 const Input = z.object({
   /** One page at a time: a whole list in one call hits the token ceiling. */
@@ -33,7 +40,7 @@ export type ReadMenuPageResult =
       salvaged: boolean;
       raw: JsonValue;
     }
-  | { ok: false; error: string; raw: JsonValue };
+  | { ok: false; error: string; raw: JsonValue; code?: QuotaCode };
 
 export const readMenuPage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -48,6 +55,12 @@ export const readMenuPage = createServerFn({ method: "POST" })
       return { ok: false, error: `Could not open page ${data.pageNumber}`, raw: null };
     }
     const b64 = Buffer.from(await dl.data.arrayBuffer()).toString("base64");
+
+    // One unit per page, spent only when the model is really about to be called.
+    const quota = await consumeAiQuota(supabase, "menu_page", "readMenuPage");
+    if (!quota.allowed) {
+      return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], raw: null, code: quota.code };
+    }
 
     let raw: JsonValue = null;
     const controller = new AbortController();
@@ -109,7 +122,10 @@ export const readMenuPage = createServerFn({ method: "POST" })
         ok: true,
         restaurant_name: parsed.restaurant_name,
         currency: normaliseCurrency(parsed.currency),
-        items: parsed.items.map(normaliseMenuItem),
+        // "x1000" lists: applied once, here, to every amount. raw_text stays as printed.
+        items: parsed.items.map((it) =>
+          applyPriceMultiplier(normaliseMenuItem(it), parsed.price_multiplier),
+        ),
         skipped_count: parsed.skipped_count,
         skipped_categories: parsed.skipped_categories,
         salvaged: parsed.truncated || stopReason === "max_tokens",

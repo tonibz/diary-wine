@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -17,7 +17,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { compressImage } from "@/lib/image-compress";
 import { readMenuPage } from "@/lib/read-menu.functions";
 import type { JsonValue } from "@/lib/read-menu.functions";
-import { saveMenuScan, appendMenuItems, updateMenuScanContext } from "@/lib/menu-match";
+import {
+  saveMenuScan,
+  appendMenuItems,
+  deletePageItems,
+  settleScanCurrency,
+  updateMenuScanContext,
+  MENU_SCAN_UPDATED,
+} from "@/lib/menu-match";
+import { pagePosition } from "@/lib/menu-parse";
+import { runPool } from "@/lib/run-pool";
+import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
+import { captureClientError } from "@/lib/sentry-browser";
+import { errorFields, toError } from "@/lib/to-error";
 import { readPhotoMeta, reverseGeocodeCity } from "@/lib/photo-meta";
 import { Button } from "@/components/ui/button";
 import { withTimeout, TimeoutError } from "@/lib/with-timeout";
@@ -44,15 +56,41 @@ export const Route = createFileRoute("/_authenticated/menu/")({
 
 type Page = { file: File; preview: string };
 
-/** A page that could not be read, kept so only those pages are retried. */
-type FailedPage = { pageNumber: number; path: string; error: string };
+type QueuedPage = { pageNumber: number; path: string };
 
-/** A single page is never allowed to hold a whole list hostage. */
-const PAGE_TIMEOUT_MS = 90_000;
+/** A page that could not be read, kept so only those pages are retried. */
+type FailedPage = QueuedPage & { error: string };
+
+/** Everything one scan accumulates across its first run and any retries. */
+type ScanJob = {
+  scanId: string;
+  total: number;
+  /** what each page said about the venue: the lowest-numbered page wins */
+  meta: Map<number, { restaurant: string | null; currency: string | null }>;
+  raws: Map<number, JsonValue>;
+  readOk: Set<number>;
+  stored: number;
+  skippedCount: number;
+  skippedCategories: Set<string>;
+  /** the currency an earlier run gave the scan, so a retry may still correct it */
+  currencySet: string | null;
+};
+
+type ScanProgress = { finished: number; read: number; total: number; wines: number };
+
+/**
+ * A single page is never allowed to hold a whole list hostage. The server gives
+ * up at 110 s, so its clearer error arrives before this one.
+ */
+const PAGE_TIMEOUT_MS = 120_000;
 /** A long list is allowed to take minutes, but not forever. */
 const SCAN_BUDGET_MS = 600_000;
 /** Above this, the wait is long enough that the user is warned first. */
 const LONG_SCAN_PAGES = 4;
+/** Uploads and readings run this many at a time. */
+const PARALLEL_PAGES = 3;
+const UPLOAD_TIMEOUT_MS = 60_000;
+const SAVE_TIMEOUT_MS = 30_000;
 
 function MenuScanPage() {
   const navigate = useNavigate();
@@ -63,6 +101,16 @@ function MenuScanPage() {
   // Resolved once: re-reading the session after the long read can stall on the
   // auth refresh lock, which is what used to freeze the save step.
   const uidRef = useRef<string | null>(null);
+  const jobRef = useRef<ScanJob | null>(null);
+  // Reading carries on after the user leaves this screen ("See the wines read
+  // so far"); what happens at the end depends on whether they are still here.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // Read from the photo's GPS in the background: never asked for, never blocking.
   const placeRef = useRef<{ city: string | null; country: string | null; countryCode: string | null }>({
@@ -73,6 +121,7 @@ function MenuScanPage() {
   const [pages, setPages] = useState<Page[]>([]);
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
+  const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [warned, setWarned] = useState(false);
   const [scanId, setScanId] = useState<string | null>(null);
@@ -117,9 +166,10 @@ function MenuScanPage() {
   }
 
   /**
-   * Upload, create the scan row, then read one page at a time and save that
-   * page's wines immediately. Giving up half way through, or a page that will
-   * not read, never costs the pages already read.
+   * Upload the pages (three at a time), create the scan row, then read the
+   * pages (three at a time) and save each page's wines the moment it comes
+   * back. Giving up half way through, or a page that will not read, never
+   * costs the pages already read.
    */
   async function onRead() {
     if (!pages.length || reading) return;
@@ -132,6 +182,12 @@ function MenuScanPage() {
     setFailure(null);
     setFailedPages([]);
     setPagesRead(null);
+    setScanProgress(null);
+    setSavedCount(0);
+    jobRef.current = null;
+
+    let job: ScanJob | null = null;
+    let queue: QueuedPage[] = [];
     try {
       const { data: userRes } = await withTimeout(
         supabase.auth.getUser(),
@@ -142,17 +198,27 @@ function MenuScanPage() {
       uidRef.current = uid;
       mark("user resolved");
 
-      const paths: string[] = [];
-      for (const [i, p] of pages.entries()) {
-        setProgress(t("menu.scan.progress.uploading", { current: i + 1, total: pages.length }));
+      const paths = new Array<string>(pages.length);
+      let uploaded = 0;
+      setProgress(t("menu.scan.progress.uploading", { current: 1, total: pages.length }));
+      await runPool(pages, PARALLEL_PAGES, async (p, i) => {
         const compressed = await compressImage(p.file);
         const path = `${uid}/${crypto.randomUUID()}.jpg`;
-        const up = await supabase.storage
-          .from("wine-photos")
-          .upload(path, compressed, { contentType: "image/jpeg" });
+        const up = await withTimeout(
+          supabase.storage.from("wine-photos").upload(path, compressed, { contentType: "image/jpeg" }),
+          UPLOAD_TIMEOUT_MS,
+          t("menu.scan.errors.couldNotStart"),
+        );
         if (up.error) throw up.error;
-        paths.push(path);
-      }
+        paths[i] = path;
+        uploaded++;
+        setProgress(
+          t("menu.scan.progress.uploading", {
+            current: Math.min(uploaded + 1, pages.length),
+            total: pages.length,
+          }),
+        );
+      });
       mark("uploads complete", { pages: paths.length });
 
       // The scan row exists before the first page is read, so every page can be
@@ -175,113 +241,204 @@ function MenuScanPage() {
         t("menu.scan.errors.couldNotStart"),
       );
       setScanId(scan.id);
-
-      await readPages(
-        scan.id,
-        paths.map((path, i) => ({ pageNumber: i + 1, path })),
-        paths.length,
-        0,
-        mark,
-      );
+      job = {
+        scanId: scan.id,
+        total: paths.length,
+        meta: new Map(),
+        raws: new Map(),
+        readOk: new Set(),
+        stored: 0,
+        skippedCount: 0,
+        skippedCategories: new Set(),
+        currencySet: null,
+      };
+      jobRef.current = job;
+      queue = paths.map((path, i) => ({ pageNumber: i + 1, path }));
     } catch (e) {
       const message = e instanceof Error ? e.message : t("menu.scan.errors.couldNotReadList");
       setFailure(message);
       toast.error(message);
-      setReading(false);
-      setProgress(null);
+    } finally {
+      // readPages owns the spinner from here on; without a job there is no read.
+      if (!job) {
+        setReading(false);
+        setProgress(null);
+      }
     }
+    if (job) await readPages(job, queue, mark, false);
   }
 
   /**
-   * Read the given pages one at a time, saving each page's wines as it lands.
-   * Used both for the first run and for retrying only the pages that failed.
+   * Read the given pages, three at a time, saving each page's wines as it
+   * lands. Used both for the first run and for retrying only the pages that
+   * failed. It keeps going if the user leaves this screen.
    */
   async function readPages(
-    id: string,
-    queue: Array<{ pageNumber: number; path: string }>,
-    total: number,
-    alreadyStored: number,
+    job: ScanJob,
+    queue: QueuedPage[],
     mark: (stage: string, extra?: Record<string, unknown>) => void,
+    isRetry: boolean,
   ) {
     setReading(true);
+    setProgress(null);
     const deadline = Date.now() + SCAN_BUDGET_MS;
-    const raws: JsonValue[] = [];
     const failures: FailedPage[] = [];
-    const skippedCategories = new Set<string>();
-    let stored = alreadyStored;
-    let readOk = 0;
-    let restaurant: string | null = null;
-    let currency: string | null = null;
-    let skippedCount = 0;
+    let finished = job.total - queue.length;
     let salvagedPages = 0;
+    // Once the daily limit answers, asking again for the other pages is pointless.
+    let quotaStop: string | null = null;
+    let crashed = false;
+    const publish = () =>
+      setScanProgress({ finished, read: job.readOk.size, total: job.total, wines: job.stored });
+    publish();
 
-    for (const page of queue) {
-      if (Date.now() > deadline) {
-        failures.push({
-          ...page,
-          error: t("menu.scan.errors.pageTimeout", { number: page.pageNumber }),
-        });
-        continue;
-      }
-      setProgress(t("menu.scan.progress.reading", { current: page.pageNumber, total }));
-      const res = await readMenuPageSafe(page.pageNumber, page.path);
-      if (!res.ok) {
-        failures.push({ ...page, error: res.error });
-        continue;
-      }
-      readOk++;
-      raws.push(res.raw);
-      if (res.salvaged) salvagedPages++;
-      skippedCount += res.skipped_count;
-      for (const c of res.skipped_categories) skippedCategories.add(c);
-      restaurant ??= res.restaurant_name;
-      currency ??= res.currency;
+    try {
+      await runPool(queue, PARALLEL_PAGES, async (page) => {
+        try {
+          if (quotaStop) {
+            failures.push({ ...page, error: quotaStop });
+            return;
+          }
+          if (Date.now() > deadline) {
+            failures.push({
+              ...page,
+              error: t("menu.scan.errors.pageTimeout", { number: page.pageNumber }),
+            });
+            return;
+          }
+          const res = await readMenuPageSafe(page.pageNumber, page.path);
+          if (!res.ok) {
+            if (res.quotaBlocked) quotaStop = res.error;
+            failures.push({ ...page, error: res.error });
+            return;
+          }
 
-      // Saved page by page: this is the whole point of the loop.
+          // Saved the moment it returns: this is the whole point.
+          try {
+            const added = await withTimeout(
+              (async () => {
+                if (isRetry) await deletePageItems(job.scanId, page.pageNumber);
+                return appendMenuItems({
+                  scanId: job.scanId,
+                  items: res.items,
+                  // The page's own currency; lines without one get the scan's at the end.
+                  currency: res.currency,
+                  positionOffset: pagePosition(page.pageNumber),
+                });
+              })(),
+              SAVE_TIMEOUT_MS,
+              t("menu.scan.errors.couldNotSaveList"),
+            );
+            job.stored += added;
+            job.readOk.add(page.pageNumber);
+            job.raws.set(page.pageNumber, res.raw);
+            job.meta.set(page.pageNumber, {
+              restaurant: res.restaurant_name,
+              currency: res.currency,
+            });
+            job.skippedCount += res.skipped_count;
+            for (const c of res.skipped_categories) job.skippedCategories.add(c);
+            if (res.salvaged) salvagedPages++;
+            setSavedCount(job.stored);
+            mark("page saved", { page: page.pageNumber, stored: job.stored });
+            if (!mountedRef.current) announceScanUpdate(job.scanId);
+          } catch (err) {
+            failures.push({
+              ...page,
+              error: err instanceof Error ? err.message : t("menu.scan.errors.couldNotSaveList"),
+            });
+          }
+        } finally {
+          finished++;
+          publish();
+        }
+      });
+
+      // Restaurant and currency come from the lowest-numbered page that has them.
+      const byPage = [...job.meta.entries()].sort((a, b) => a[0] - b[0]).map(([, m]) => m);
+      const restaurant = byPage.map((m) => m.restaurant?.trim()).find(Boolean) ?? null;
+      const currency = byPage.map((m) => m.currency).find(Boolean) ?? null;
+
+      // Lines saved without a currency take the scan's. Bookkeeping: it must
+      // never stop the user reaching the results, but it must not vanish either.
       try {
-        setProgress(t("menu.scan.progress.savingPage", { current: page.pageNumber, total }));
-        stored += await appendMenuItems({
-          scanId: id,
-          items: res.items,
-          currency,
-          positionOffset: stored,
-        });
-        setSavedCount(stored);
-        mark("page saved", { page: page.pageNumber, stored });
-      } catch (err) {
-        failures.push({
-          ...page,
-          error: err instanceof Error ? err.message : t("menu.scan.errors.couldNotSaveList"),
-        });
+        const settled = await withTimeout(
+          settleScanCurrency(job.scanId, currency, job.currencySet),
+          15_000,
+          "Settling the list currency took too long",
+        );
+        if (currency && settled === currency) job.currencySet = currency;
+      } catch (e) {
+        captureClientError(toError(e), { area: "menu-scan.currency", ...errorFields(e) });
       }
+
+      void updateMenuScanContext(job.scanId, {
+        ...(restaurant ? { restaurant_name: restaurant } : {}),
+        raw_response: {
+          pages: [...job.raws.entries()].sort((a, b) => a[0] - b[0]).map(([, raw]) => raw),
+        },
+        skipped_count: job.skippedCount,
+        skipped_categories: [...job.skippedCategories],
+      }).catch((e: unknown) => {
+        captureClientError(toError(e), { area: "menu-scan.context", ...errorFields(e) });
+      });
+
+      if (salvagedPages > 0) {
+        toast.warning(t("menu.scan.toasts.salvagedPage", { count: job.stored }));
+      }
+    } catch (e) {
+      crashed = true;
+      const message = e instanceof Error ? e.message : t("menu.scan.errors.couldNotReadList");
+      setFailure(message);
+      toast.error(message);
+    } finally {
+      failures.sort((a, b) => a.pageNumber - b.pageNumber);
+      setFailedPages(failures);
+      setPagesRead({ read: job.readOk.size, total: job.total });
+      setReading(false);
+      setProgress(null);
+      setScanProgress(null);
     }
 
-    // Context is bookkeeping: it must never stop the user reaching the results.
-    void updateMenuScanContext(id, {
-      restaurant_name: restaurant?.trim() || undefined,
-      currency: currency ?? undefined,
-      raw_response: { pages: raws },
-      skipped_count: skippedCount,
-      skipped_categories: [...skippedCategories],
-    }).catch(() => {});
+    if (!mountedRef.current) {
+      // The user went ahead to the wines read so far: refresh that screen, and
+      // if pages failed, say so there with the same retry.
+      announceScanUpdate(job.scanId);
+      if (failures.length) {
+        toast.error([...new Set(failures.map((f) => f.error))].join(" "), {
+          duration: Infinity,
+          action: {
+            label: t("menu.scan.partial.retryFailed", { count: failures.length }),
+            onClick: () => void readPages(job, failures, createStageTimer("menu-scan-retry"), true),
+          },
+        });
+      }
+      return;
+    }
+    if (!failures.length && !crashed) goToResults(job.scanId, mark);
+  }
 
-    if (salvagedPages > 0) toast.warning(t("menu.scan.toasts.salvagedPage", { count: stored }));
-
-    setFailedPages(failures);
-    setPagesRead({ read: readOk, total });
-    setReading(false);
-    setProgress(null);
-
-    if (!failures.length) goToResults(id, mark);
+  /** Tell an open results screen that this scan has more wines now. */
+  function announceScanUpdate(id: string) {
+    window.dispatchEvent(new CustomEvent(MENU_SCAN_UPDATED, { detail: { scanId: id } }));
   }
 
   /** Re-read only the pages that failed, into the same scan. */
   async function retryFailedPages() {
-    if (!scanId || !failedPages.length) return;
-    const mark = createStageTimer("menu-scan-retry");
-    const queue = failedPages;
+    const job = jobRef.current;
+    if (!job || !failedPages.length || reading) return;
     setFailure(null);
-    await readPages(scanId, queue, pages.length || queue.length, savedCount, mark);
+    await readPages(job, failedPages, createStageTimer("menu-scan-retry"), true);
+  }
+
+  /**
+   * Open the results while the other pages are still being read. A plain
+   * in-app navigation: the reading keeps running, and no hard navigation
+   * fallback here, because reloading the page is the one thing that stops it.
+   */
+  function seeWinesSoFar() {
+    if (!scanId) return;
+    void navigate({ to: "/menu/$id", params: { id: scanId } });
   }
 
   /**
@@ -308,23 +465,34 @@ function MenuScanPage() {
 
   /** Never let a page failure escape as a swallowed exception. */
   async function readMenuPageSafe(pageNumber: number, path: string) {
+    const failed = (error: string, quotaBlocked = false) => ({
+      ok: false as const,
+      error,
+      quotaBlocked,
+    });
     try {
-      return await withTimeout(
+      const res = await withTimeout(
         readPage({ data: { photoPath: path, pageNumber } }),
         PAGE_TIMEOUT_MS,
         t("menu.scan.errors.pageTimeout", { number: pageNumber }),
       );
+      if (res.ok) return res;
+      if (isQuotaBlock(res.code)) {
+        return failed(t(quotaMessageKey(res.code, "menu_page") ?? "quota.global"), true);
+      }
+      // The limit could not be checked, so the page was not read: an ordinary retry.
+      if (res.code === "quota_check_failed") {
+        return failed(t("menu.scan.errors.pageUnreadable", { number: pageNumber }));
+      }
+      return failed(res.error);
     } catch (e) {
-      return {
-        ok: false as const,
-        error:
-          e instanceof TimeoutError || (e as { name?: string } | null)?.name === "TimeoutError"
-            ? t("menu.scan.errors.pageTimeout", { number: pageNumber })
-            : e instanceof Error
-              ? t("menu.scan.errors.pageError", { number: pageNumber, message: e.message })
-              : t("menu.scan.errors.pageUnreadable", { number: pageNumber }),
-        raw: null as JsonValue,
-      };
+      return failed(
+        e instanceof TimeoutError || (e as { name?: string } | null)?.name === "TimeoutError"
+          ? t("menu.scan.errors.pageTimeout", { number: pageNumber })
+          : e instanceof Error
+            ? t("menu.scan.errors.pageError", { number: pageNumber, message: e.message })
+            : t("menu.scan.errors.pageUnreadable", { number: pageNumber }),
+      );
     }
   }
 
@@ -335,8 +503,10 @@ function MenuScanPage() {
     setScanId(null);
     setFailedPages([]);
     setPagesRead(null);
+    setScanProgress(null);
     setSavedCount(0);
     setFailure(null);
+    jobRef.current = null;
   }
 
   const busy = reading;
@@ -482,6 +652,37 @@ function MenuScanPage() {
           </>
         )}
       </Button>
+      )}
+
+      {reading && scanProgress && (
+        <div className="mt-4">
+          <p id="menu-scan-progress" className="text-center text-sm text-foreground" aria-live="polite">
+            {t("menu.scan.progress.pagesRead", {
+              done: scanProgress.read,
+              total: scanProgress.total,
+              count: scanProgress.wines,
+            })}
+          </p>
+          <div
+            role="progressbar"
+            aria-labelledby="menu-scan-progress"
+            aria-valuemin={0}
+            aria-valuemax={scanProgress.total}
+            aria-valuenow={scanProgress.finished}
+            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-300"
+              style={{ width: `${(scanProgress.finished / Math.max(1, scanProgress.total)) * 100}%` }}
+            />
+          </div>
+          {/* A page is saved and others are still being read: no need to wait. */}
+          {scanId && scanProgress.read > 0 && scanProgress.finished < scanProgress.total && (
+            <Button variant="outline" className="mt-4 w-full" onClick={seeWinesSoFar}>
+              {t("menu.scan.seeSoFar")}
+            </Button>
+          )}
+        </div>
       )}
 
       {reading && pages.length > 1 && (

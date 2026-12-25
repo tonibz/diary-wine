@@ -4,6 +4,8 @@ import { i18next } from "@/i18n";
 import type { FieldSources } from "@/lib/field-provenance";
 import { withTimeout } from "@/lib/with-timeout";
 import { startShadowScore, type LabelPairInput } from "./label-similarity";
+import { captureClientError } from "@/lib/sentry-browser";
+import { errorFields, toError } from "@/lib/to-error";
 
 
 export type WineCandidate = {
@@ -112,6 +114,25 @@ export async function findOrCreateVintage(
   return created.id;
 }
 
+/** Has this user already logged a tasting of this wine (any vintage)? */
+export async function hasTastedWine(wineId: string, userId: string): Promise<boolean> {
+  const { data: vintages, error } = await supabase
+    .from("wine_vintages")
+    .select("id")
+    .eq("wine_id", wineId);
+  if (error) throw error;
+  const ids = (vintages ?? []).map((v) => v.id);
+  if (!ids.length) return false;
+  const { count, error: countError } = await supabase
+    .from("entries")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "tasted")
+    .in("wine_vintage_id", ids);
+  if (countError) throw countError;
+  return (count ?? 0) > 0;
+}
+
 /** Fill in empty columns on the existing wine row without overwriting anything set. */
 export async function fillEmptyWineFields(existingId: string, draft: WineDraft): Promise<void> {
   const { data: existing } = await supabase
@@ -157,13 +178,15 @@ export async function logAlias(
   source: "label" | "inferred" | "user",
   createdBy: string,
 ) {
-  await supabase.from("wine_aliases").insert({
+  const { error } = await supabase.from("wine_aliases").insert({
     wine_id: wineId,
     raw_name: rawName,
     raw_producer: rawProducer,
     source: source as never,
     created_by: createdBy,
   } as never);
+  // Bookkeeping: a failed alias never blocks a save, but it must not vanish.
+  if (error) captureClientError(toError(error), { area: "wine-match.logAlias", ...errorFields(error) });
 }
 
 export type MatchDecision =
@@ -186,7 +209,7 @@ export async function logDecision(
   visual?: { same_wine: boolean | null; confidence: number | null; reason: string | null } | null,
   shadow?: LabelPairInput | null,
 ) {
-  const { data } = await supabase.from("match_decisions").insert({
+  const { data, error } = await supabase.from("match_decisions").insert({
     visual_same_wine: visual?.same_wine ?? null,
     visual_confidence: visual?.confidence ?? null,
     visual_reason: visual?.reason ?? null,
@@ -198,6 +221,7 @@ export async function logDecision(
     similarity_score: candidate.score,
     decision: decision as never,
   } as never).select("id").maybeSingle();
+  if (error) captureClientError(toError(error), { area: "wine-match.logDecision", ...errorFields(error) });
   if (data?.id && shadow) startShadowScore(data.id, { ...shadow, newName, newProducer }, candidate.id);
   return data?.id ?? null;
 }

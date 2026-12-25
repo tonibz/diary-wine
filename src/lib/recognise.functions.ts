@@ -3,6 +3,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { captureServerError } from "@/lib/sentry.server";
 import { promptHash as hashPrompt, strictPrompt } from "./eval-utils";
+import { consumeAiQuota, QUOTA_ERROR_TEXT } from "./ai-quota.server";
+import type { QuotaCode } from "./ai-quota";
 
 const Input = z.object({
   photoPath: z.string().min(1),
@@ -28,7 +30,7 @@ export type RecognitionData = {
 
 export type RecognitionResult =
   | { ok: true; data: RecognitionData; recognition_id: string }
-  | { ok: false; error: string; recognition_id?: string };
+  | { ok: false; error: string; recognition_id?: string; code?: QuotaCode };
 
 export const MODEL_NAME = "claude-sonnet-5";
 
@@ -184,6 +186,12 @@ export const recogniseLabel = createServerFn({ method: "POST" })
         // Read failure: carry on and ask the model.
         await captureServerError(e, { where: "recognition_cache.lookup" });
       }
+    }
+
+    // After the cache lookup, so a cache hit costs nothing; before the model.
+    const quota = await consumeAiQuota(supabase, "label", "recogniseLabel");
+    if (!quota.allowed) {
+      return { ok: false, error: QUOTA_ERROR_TEXT[quota.code], code: quota.code };
     }
 
     const content: Array<Record<string, unknown>> = [
