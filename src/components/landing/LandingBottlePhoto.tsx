@@ -1,4 +1,4 @@
-import illustration from "./field-journal-bottle.asset.json";
+import { Wine } from "lucide-react";
 
 // The photo is src/assets/landing-bottle.jpg. Until that file exists the glob
 // is empty and the parchment frame below is shown; adding the file is the
@@ -13,7 +13,7 @@ const photoSrc = Object.values(photos)[0];
 export function LandingBottlePhoto({ alt, className }: { alt: string; className?: string }) {
   return (
     <div
-      className={`aspect-[4/5] overflow-hidden rounded-sm border border-border bg-parchment ${className ?? ""}`}
+      className={`aspect-[4/5] overflow-hidden rounded-2xl border border-border bg-parchment ${className ?? ""}`}
     >
       {photoSrc ? (
         <img
@@ -27,16 +27,9 @@ export function LandingBottlePhoto({ alt, className }: { alt: string; className?
           className="h-full w-full object-cover"
         />
       ) : (
-        <img
-          src={illustration.url}
-          alt=""
-          aria-hidden="true"
-          width={1152}
-          height={1440}
-          loading="eager"
-          fetchPriority="high"
-          className="h-full w-full object-cover"
-        />
+        <div role="img" aria-label={alt} className="flex h-full w-full items-center justify-center text-primary/60">
+          <Wine size={56} strokeWidth={1.25} aria-hidden />
+        </div>
       )}
     </div>
   );

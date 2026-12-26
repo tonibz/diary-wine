@@ -35,7 +35,7 @@ function Layout() {
     <AuthProvider>
       <Gate>
         <div className="min-h-screen bg-background pb-24">
-          <div className="journal-page mx-auto max-w-md">
+          <div className="mx-auto max-w-md">
             <Outlet />
           </div>
           <BottomTabs />

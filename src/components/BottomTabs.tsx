@@ -36,8 +36,8 @@ export function BottomTabs() {
                 <Link
                   to={t.to}
                   className={cn(
-                    "flex flex-col items-center gap-1 rounded-sm border-t-2 px-3 py-2 text-xs transition-colors",
-                    active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+                    "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-xs transition-colors",
+                    active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <Icon size={22} strokeWidth={active ? 2.2 : 1.8} />

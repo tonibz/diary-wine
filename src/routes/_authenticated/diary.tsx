@@ -130,7 +130,7 @@ function DiaryPage() {
 
       <Link
         to="/menu"
-        className="mb-5 flex items-center gap-3 rounded-sm border border-dashed border-primary/40 bg-parchment px-4 py-4 hover:border-primary/60"
+        className="mb-5 flex items-center gap-3 rounded-2xl border border-primary/30 bg-card px-4 py-3 shadow-notebook hover:border-primary/60"
       >
         <ScrollText size={20} className="text-primary shrink-0" />
         <span className="min-w-0 flex-1">
@@ -201,10 +201,10 @@ function DiaryPage() {
               <Link
                 to="/entry/$id"
                 params={{ id: e.id }}
-                className="journal-entry block bg-card p-4 border border-border hover:border-primary/40 transition-colors"
+                className="block rounded-2xl bg-card p-4 shadow-notebook border border-border hover:border-primary/30 transition-colors"
               >
                 <div className="flex gap-3">
-                  <div className="h-20 w-16 flex-shrink-0 rounded-sm border border-border bg-parchment overflow-hidden flex items-center justify-center">
+                  <div className="h-20 w-16 flex-shrink-0 rounded-lg bg-parchment overflow-hidden flex items-center justify-center">
                     {e.display_photo ? (
                       <img
                         src={e.display_photo}

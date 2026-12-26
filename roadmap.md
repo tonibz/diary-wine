@@ -22,5 +22,4 @@
 
 
 - [x] Look and feel: research inspiration (wine apps, Pinterest boards) and draw three style boards in Files (moodboards/).
-- [x] Look and feel: apply the chosen Field journal direction to the landing, shared paper frame, diary and navigation.
-- [ ] Look and feel: verify the signed-in paper frame and diary with the owner's session (blocked: no account session; test users are not allowed).
+- [x] Look and feel: Field journal direction tried and removed; a different design is being prepared.

@@ -138,11 +138,11 @@ function LabelExample() {
 
   return (
     <figure className="min-w-0">
-      <div className="journal-example border border-border bg-parchment p-4 sm:p-6">
+      <div className="rounded-3xl border border-border bg-parchment p-4 sm:p-6">
         <p className={`${EYEBROW} mb-4 text-muted-foreground`}>{t("landing.example.label")}</p>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] sm:items-center sm:gap-6">
           <LandingBottlePhoto alt={t("landing.example.photoAlt")} className="mx-auto w-40 bg-card sm:w-full" />
-          <div className="min-w-0 rounded-sm border border-border bg-card p-5 shadow-notebook">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-notebook">
             <p className="font-serif text-3xl leading-tight text-foreground">Imperial Reserva</p>
             <dl className="mt-3">
               {rows.map((row, i) => (
@@ -216,7 +216,7 @@ function LandingPage() {
   ];
 
   return (
-    <div className="journal-landing min-h-screen overflow-x-clip bg-background text-foreground">
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <header className={`${SHELL} flex items-center justify-between gap-3 py-5`}>
         <span className="font-serif text-2xl text-primary">Wine Diary</span>
         <nav className="flex items-center gap-4 text-sm sm:gap-6">
@@ -272,8 +272,8 @@ function LandingPage() {
         <section className={`${SHELL} py-14 lg:py-20`}>
           <ol className="grid gap-6 sm:grid-cols-3 sm:gap-8">
             {steps.map(({ icon: Icon, text }, i) => (
-              <li key={text} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-t border-border pt-6">
-                <span className="journal-stamp flex h-11 w-11 shrink-0 items-center justify-center bg-primary/5 text-primary">
+              <li key={text} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Icon size={20} aria-hidden />
                 </span>
                 <span className="min-w-0 font-serif text-2xl leading-tight text-foreground">
