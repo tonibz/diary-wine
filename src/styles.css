@@ -108,6 +108,12 @@
   }
 }
 
+/* A small, repeating SVG adds light grain to paper surfaces only. Cards and
+   the dark wine-list block retain solid backgrounds for small-text contrast. */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.035' filter='url(%23grain)'/%3E%3C/svg%3E");
+}
+
 /* Landing page ("/"): the inline script sets data-landing-wait on <html> while
    a stored session or auth callback is being resolved, so a signed-in visitor
    sees the loader, never a flash of the landing. Without it (and without JS)

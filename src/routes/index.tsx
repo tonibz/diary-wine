@@ -129,21 +129,21 @@ function LabelExample() {
   const { t } = useTranslation();
   // Producer, appellation, grape and wine names are never translated.
   const rows = [
-    { label: t("landing.example.producer"), value: "CVNE", kind: "read" },
+    { label: t("landing.example.producer"), value: "R. López de Heredia", kind: "read" },
     { label: t("landing.example.appellation"), value: "Rioja", kind: "read" },
-    { label: t("landing.example.vintage"), value: "2019", kind: "read" },
+    { label: t("landing.example.vintage"), value: "2004", kind: "read" },
     { label: t("landing.example.type"), value: t("landing.example.typeValue"), kind: "deduced" },
     { label: t("landing.example.grape"), value: "Tempranillo", kind: "deduced" },
   ] as const;
 
   return (
     <figure className="min-w-0">
-      <div className="rounded-3xl border border-border bg-parchment p-4 sm:p-6">
+      <div className="paper-grain rounded-3xl border border-border bg-parchment p-4 sm:p-6">
         <p className={`${EYEBROW} mb-4 text-muted-foreground`}>{t("landing.example.label")}</p>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] sm:items-center sm:gap-6">
           <LandingBottlePhoto alt={t("landing.example.photoAlt")} className="mx-auto w-40 bg-card sm:w-full" />
           <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-notebook">
-            <p className="font-serif text-3xl leading-tight text-foreground">Imperial Reserva</p>
+            <p className="font-serif text-3xl leading-tight text-foreground">Viña Bosconia</p>
             <dl className="mt-3">
               {rows.map((row, i) => (
                 <div
@@ -216,7 +216,7 @@ function LandingPage() {
   ];
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
+    <div className="paper-grain min-h-screen overflow-x-clip bg-background text-foreground">
       <header className={`${SHELL} flex items-center justify-between gap-3 py-5`}>
         <span className="font-serif text-2xl text-primary">Wine Diary</span>
         <nav className="flex items-center gap-4 text-sm sm:gap-6">
@@ -285,7 +285,7 @@ function LandingPage() {
           </ol>
         </section>
 
-        <section className="border-t border-border bg-parchment">
+        <section className="paper-grain border-t border-border bg-parchment">
           <div className={`${SHELL} flex flex-col items-center py-16 text-center lg:py-20`}>
             <p className="max-w-2xl font-serif text-3xl leading-snug text-foreground sm:text-4xl">
               {t("landing.close.text")}

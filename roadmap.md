@@ -23,3 +23,5 @@
 
 - [x] Look and feel: research inspiration (wine apps, Pinterest boards) and draw three style boards in Files (moodboards/).
 - [x] Look and feel: Field journal direction tried and removed; a different design is being prepared.
+- [x] Landing: use the supplied Viña Bosconia 2004 photo, matching example details, and subtle paper grain.
+- [ ] Green Tangerine: verify the reported missing grapes, shifted prices and truncated names against the original menu photo, including its x1000 VND footer (waiting on photo; stored scans unchanged).
