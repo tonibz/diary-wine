@@ -116,8 +116,8 @@ function LabelPage() {
     { label: t("landing.example.producer"), text: "R. López de Heredia" },
     { label: t("landing.example.appellation"), text: "Rioja" },
     { label: t("landing.example.vintage"), text: "2004" },
-    { label: t("landing.example.type"), text: t("landing.example.typeValue"), guess: true },
-    { label: t("landing.example.grape"), text: "Tempranillo", guess: true },
+    { label: t("landing.example.type"), text: t("landing.example.typeValue") },
+    { label: t("landing.example.grape"), text: "Tempranillo" },
   ];
   return (
     <Example>
@@ -138,7 +138,6 @@ function LabelPage() {
           >
             <dt className="w-[104px] flex-none text-[13px] text-muted-foreground">{f.label}</dt>
             <dd className="min-w-0 flex-1 font-medium">{f.text}</dd>
-            {f.guess && <span className="hand hand-xs flex-none text-primary">{t("entry.book.guess")}</span>}
           </div>
         ))}
       </dl>
