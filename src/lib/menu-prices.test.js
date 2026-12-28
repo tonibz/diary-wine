@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { applyPriceMultiplier, normaliseMenuItem, normalisePriceMultiplier, pagePosition } from "./menu-parse";
+import { applyPriceMultiplier, normaliseMenuItem, normalisePriceMultiplier, pageMultiplier, pagePosition } from "./menu-parse";
 import { parseMenuJson } from "./read-menu-salvage";
 import { MENU_PROMPT } from "./read-menu-prompt";
 
@@ -11,6 +11,15 @@ const line = {
   price: 4200,
   glass_price: 850,
 };
+
+test("a guessed name is cleaned and flagged, while a read name with a producer is not", () => {
+  const guessed = normaliseMenuItem({ name: "Chateau Example (?)" });
+  expect(guessed.name).toBe("Chateau Example");
+  expect(guessed.truncated).toBe(true);
+  const read = normaliseMenuItem({ name: "Chateau Example", producer: "Example producer" });
+  expect(read.name).toBe("Chateau Example");
+  expect(read.truncated).toBe(false);
+});
 
 test("only 1 or 1000 is accepted as a multiplier", () => {
   expect(normalisePriceMultiplier(1000)).toBe(1000);
@@ -38,6 +47,17 @@ test("without a valid multiplier nothing changes, and missing prices stay missin
   expect(none.price).toBeNull();
   expect(none.glass_price).toBeNull();
   expect(none.prices).toEqual([]);
+});
+
+test("the page multiplier follows the amounts, not only what the reader stated", () => {
+  const page = (...amounts) => amounts.map((amount) => normaliseMenuItem({ name: "X", price: amount }));
+  for (const stated of [1, 1000, null]) {
+    expect(pageMultiplier("VND", page(750, 4200), stated)).toBe(1000);
+  }
+  expect(pageMultiplier("VND", page(750000, 4200000), 1000)).toBe(1);
+  expect(pageMultiplier("USD", page(48, 120), 1)).toBe(1);
+  expect(pageMultiplier("VND", [normaliseMenuItem({ name: "No price" })], 1000)).toBe(1);
+  expect(pageMultiplier("VND", [], 1000)).toBe(1);
 });
 
 test("the multiplier is read from the top level, also from a cut-off reply", () => {

@@ -54,6 +54,7 @@ export const compareLabels = createServerFn({ method: "POST" })
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
+        signal: AbortSignal.timeout(25_000),
         headers: {
           "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
@@ -61,7 +62,8 @@ export const compareLabels = createServerFn({ method: "POST" })
         },
         body: JSON.stringify({
           model: "claude-sonnet-5",
-          max_tokens: 500,
+          // The model may think before it answers, and that counts here: too little and the answer is cut off.
+          max_tokens: 2000,
           messages: [{ role: "user", content }],
         }),
       });

@@ -1,9 +1,10 @@
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { BottomTabs } from "@/components/BottomTabs";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AuthLoading } from "@/components/AuthLoading";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated")({
   // SSR renders only the loading shell (the gate is "checking" on the server),
@@ -31,10 +32,11 @@ function Gate({ children }: { children: React.ReactNode }) {
 }
 
 function Layout() {
+  const night = useRouterState({ select: (s) => /^\/menus?(\/|$)/.test(s.location.pathname) });
   return (
     <AuthProvider>
       <Gate>
-        <div className="min-h-screen bg-background pb-24">
+        <div className={cn("paper min-h-screen bg-background pb-24", night && "night")}>
           <div className="mx-auto max-w-md">
             <Outlet />
           </div>

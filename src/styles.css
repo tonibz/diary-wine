@@ -5,13 +5,14 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-serif: "Cormorant Garamond", ui-serif, Georgia, serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: ui-serif, Georgia, serif;
+  --font-hand: "Nothing You Could Do", cursive;
+  --font-sans: "Familjen Grotesk", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -48,35 +49,38 @@
   --color-parchment: var(--parchment);
   --color-wine-night: var(--wine-night);
   --color-wine-night-foreground: var(--wine-night-foreground);
-  --shadow-notebook: 0 1px 2px rgba(31,27,26,0.04), 0 8px 24px -12px rgba(114,47,55,0.15);
+  --color-ink-line: var(--ink-line);
+  --shadow-notebook: none;
+  --shadow-pasted: 0 1px 2px rgba(33,20,22,0.28), 0 5px 12px -7px rgba(33,20,22,0.45);
 }
 
 :root {
-  --radius: 0.875rem;
+  --radius: 0.3125rem;
   /* Wine Diary palette */
-  --background: oklch(0.972 0.008 74);          /* #FAF8F5 warm off-white */
-  --foreground: oklch(0.203 0.012 30);          /* #1F1B1A near black */
+  --background: #faf7f0;  /* paper */
+  --foreground: #211a1b;  /* ink */
+  --ink-line: #a38f8c;    /* dashed pencil outlines */
   --parchment: oklch(0.955 0.014 72);
   /* Landing "restaurant at night" block: primary darkened, cream text (AA and above). */
   --wine-night: color-mix(in oklab, var(--primary) 60%, black);
   --wine-night-foreground: oklch(0.955 0.014 72);
-  --card: oklch(0.988 0.006 74);
+  --card: #fdfdfb;
   --card-foreground: oklch(0.203 0.012 30);
-  --popover: oklch(0.988 0.006 74);
+  --popover: #fdfdfb;
   --popover-foreground: oklch(0.203 0.012 30);
-  --primary: oklch(0.373 0.108 17);             /* #722F37 wine red */
+  --primary: #6b1529;     /* wine */
   --primary-foreground: oklch(0.985 0.006 74);
-  --secondary: oklch(0.435 0.101 22);           /* #8B3A3A */
+  --secondary: #40101c;
   --secondary-foreground: oklch(0.985 0.006 74);
-  --muted: oklch(0.93 0.012 70);
-  --muted-foreground: oklch(0.44 0.02 40);
-  --accent: oklch(0.91 0.024 60);
+  --muted: #efece7;
+  --muted-foreground: #655c5e;
+  --accent: #efece7;
   --accent-foreground: oklch(0.203 0.012 30);
   --destructive: oklch(0.55 0.2 27);
   --destructive-foreground: oklch(0.985 0.006 74);
-  --border: oklch(0.88 0.014 62);
-  --input: oklch(0.9 0.012 62);
-  --ring: oklch(0.373 0.108 17);
+  --border: #dedad5;
+  --input: #cfc9c3;
+  --ring: #6b1529;
   --chart-1: oklch(0.373 0.108 17);
   --chart-2: oklch(0.72 0.06 85);
   --chart-3: oklch(0.55 0.04 40);
@@ -103,15 +107,8 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, h4 {
-    font-family: var(--font-serif);
-    letter-spacing: -0.01em;
+    font-family: var(--font-sans);
   }
-}
-
-/* A small, repeating SVG adds light grain to paper surfaces only. Cards and
-   the dark wine-list block retain solid backgrounds for small-text contrast. */
-.paper-grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.035' filter='url(%23grain)'/%3E%3C/svg%3E");
 }
 
 /* Landing page ("/"): the inline script sets data-landing-wait on <html> while
@@ -145,4 +142,105 @@ html[data-landing-wait] .landing-wait-content {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Handwriting: titles, wine names and notes only. Facts stay in print. The
+   thin stroke gives the pen the same weight at every size. */
+@layer components {
+  .hand {
+    font-family: var(--font-hand);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.15;
+    -webkit-text-stroke: 0.014em currentColor;
+  }
+  .hand-xl, .hand-lg {
+    line-height: 1;
+    transform: rotate(-3deg);
+    transform-origin: left;
+  }
+  .hand-xl { font-size: 3.5rem; -webkit-text-stroke-width: 1.1px; }
+  .hand-lg { font-size: 2.6875rem; -webkit-text-stroke-width: 0.8px; }
+  .hand-md { font-size: 2rem; -webkit-text-stroke-width: 0.55px; }
+  .hand-sm { font-size: 1.5625rem; -webkit-text-stroke-width: 0.4px; }
+  .hand-xs { font-size: 1.125rem; line-height: 1; -webkit-text-stroke-width: 0.3px; }
+  .btn-ink {
+    display: grid;
+    place-items: center;
+    height: 3.25rem;
+    border-radius: 3px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+/* "Loading" only shows when there really is a wait, so quick pages don't flash. */
+.late {
+  animation: late 0.2s 0.6s both;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Light paper grain, faint enough that small text on it keeps its contrast. */
+.paper {
+  background-image: url("/ink/paper.svg");
+  background-size: 256px;
+}
+.paper.night,
+.night .paper {
+  background-image: none;
+}
+
+/* The restaurant list: a dark page, by redefining the palette below it. */
+.night {
+  color-scheme: dark;
+  --background: #2c0a13;
+  --foreground: #f4ead9;
+  --ink-line: #8e6570;
+  --parchment: #3a121d;
+  --card: #36101a;
+  --card-foreground: #f4ead9;
+  --popover: #36101a;
+  --popover-foreground: #f4ead9;
+  --primary: #f4ead9;
+  --primary-foreground: #2c0a13;
+  --secondary: #47202b;
+  --secondary-foreground: #f4ead9;
+  --muted: #47202b;
+  --muted-foreground: #cbb3a8;
+  --accent: #47202b;
+  --accent-foreground: #f4ead9;
+  --destructive: #ffb3a6;
+  --destructive-foreground: #2c0a13;
+  --border: #5c3540;
+  --input: #7d525d;
+  --ring: #f4ead9;
+  color: var(--foreground);
+}
+.night img[src^="/ink/"] {
+  filter: brightness(0) invert(0.93) sepia(0.12);
+}
+
+/* A pen line through every line of a name. */
+.crossed-out {
+  background: url("/ink/under.svg") 0 48% / 100% 8px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* What was read off the label is written in line by line. */
+@media (prefers-reduced-motion: no-preference) {
+  .write-in {
+    animation: write-in 420ms ease-out both;
+    animation-delay: var(--write-delay, 0ms);
+  }
+}
+@keyframes write-in {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 -10% 0 0); }
 }

@@ -77,6 +77,7 @@ export type DiaryWine = {
   wineId: string;
   name: string;
   producer: string | null;
+  appellation: string | null;
   region: string | null;
   country: string | null;
   wine_type: string | null;
@@ -114,7 +115,7 @@ export async function loadTasteContext(userId: string): Promise<TasteContext> {
   const { data } = await supabase
     .from("entries")
     .select(
-      "id, rating, notes, tasted_on, vintage_row:wine_vintages(wine:wines(id, name, producer, region, country, wine_type, grapes))",
+      "id, rating, notes, tasted_on, vintage_row:wine_vintages(wine:wines(id, name, producer, appellation, region, country, wine_type, grapes))",
     )
     .eq("user_id", userId)
     .eq("status", "tasted")
@@ -130,6 +131,7 @@ export async function loadTasteContext(userId: string): Promise<TasteContext> {
         id: string;
         name: string;
         producer: string | null;
+        appellation: string | null;
         region: string | null;
         country: string | null;
         wine_type: string | null;
@@ -147,6 +149,7 @@ export async function loadTasteContext(userId: string): Promise<TasteContext> {
       wineId: w.id,
       name: w.name,
       producer: w.producer,
+      appellation: w.appellation,
       region: w.region,
       country: w.country,
       wine_type: w.wine_type,

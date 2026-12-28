@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, RotateCcw, Loader2 } from "lucide-react";
+import { RotateCcw, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/menu-match";
 import { MenuResults } from "@/components/MenuResults";
 import { ScanVenue } from "@/components/ScanVenue";
+import { ListTabs } from "@/components/PageTabs";
 import { withTimeout } from "@/lib/with-timeout";
 import { createStageTimer } from "@/lib/stage-timer";
 import { SignedOutError } from "@/lib/session-guard";
@@ -132,14 +133,21 @@ function MenuScanDetail() {
   }
 
 
+  // Asked for at the top while it is unknown; afterwards only a line under the list.
+  const venue = scan && (
+    <ScanVenue scan={scan} onChange={(patch) => setScan((s) => (s ? { ...s, ...patch } : s))} />
+  );
+
   return (
-    <div className="px-5 pt-6 pb-8">
-      <Link to="/menus" className="flex items-center gap-1 text-sm text-muted-foreground mb-5">
-        <ArrowLeft size={16} /> {t("menu.detail.pastScans")}
-      </Link>
+    <div className="px-6 pb-8 pt-10">
+      <ListTabs on="restaurant">
+        <Link to="/menus" className="grid h-11 place-items-center text-sm text-muted-foreground">
+          {t("menu.scan.pastScans")}
+        </Link>
+      </ListTabs>
 
       {failure ? (
-        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
+        <div className="border-y border-destructive/50 py-4">
           <p className="text-sm text-foreground">{failure}</p>
           <Button
             variant="outline"
@@ -160,21 +168,15 @@ function MenuScanDetail() {
         </p>
       ) : (
         <>
-          <ScanVenue
-            scan={scan}
-            onChange={(patch) => setScan((s) => (s ? { ...s, ...patch } : s))}
-          />
-
-          <header className="mb-6">
-            <h1 className="text-3xl font-serif text-primary">
-              {scan.restaurant_name ?? t("menu.detail.title")}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {formatDate(scan.scanned_at)} · {t("menu.detail.winesRead", { count: items.length })}
+          <header className="mb-4">
+            <h1 className="hand hand-lg text-primary">{t("lists.whatToOrder")}</h1>
+            <p className="mt-3.5 text-muted-foreground">
+              {scan.restaurant_name ? `${scan.restaurant_name}, ` : ""}
+              {formatDate(scan.scanned_at)}, {t("menu.detail.winesRead", { count: items.length })}
               {[scan.city, scan.country].filter(Boolean).length
-                ? ` · ${[scan.city, scan.country].filter(Boolean).join(", ")}`
+                ? `, ${[scan.city, scan.country].filter(Boolean).join(", ")}`
                 : ""}
-              {scan.venue_note ? ` · ${scan.venue_note}` : ""}
+              {scan.venue_note ? `, ${scan.venue_note}` : ""}
             </p>
             {scan.skipped_count > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
@@ -203,6 +205,8 @@ function MenuScanDetail() {
 
           </header>
 
+          {!scan.restaurant_name && venue}
+
           <MenuResults
             items={items}
             restaurantName={scan.restaurant_name}
@@ -211,6 +215,7 @@ function MenuScanDetail() {
             scanCurrency={scan.currency}
             country={scan.country}
             countryCode={scan.country_code}
+            footer={scan.restaurant_name ? <div className="mt-8">{venue}</div> : null}
           />
         </>
       )}

@@ -18,3 +18,5 @@
 - The owner id lives only in `src/lib/owner.server.ts`; owner-only server functions (evaluation, photo export) check it at the very top of the handler, before any database read or model call.
 - Wine-list pages are uploaded and read in parallel through `runPool`; line order comes from `pagePosition(pageNumber, index)`, never from completion order.
 - Bulk import saves through `saveBatch` (`src/lib/bulk-save.ts`, database and storage passed in): the row id is `entries.id` and `newWineId` is `wines.id`, so a retry or reload finds earlier writes instead of repeating them; a row leaves the per-user stored batch only once its entry is confirmed.
+- The diary, search and wine page share one read, `useDiary` (`src/lib/diary-entries.ts`); the wine page turn in `src/components/diary/WineBook.tsx` paints the DOM directly while turning, and the open page is always the address.
+- My taste is worked out in the browser from the diary's ratings (`src/lib/taste-from-ratings.ts`), one vote per wine and year; `taste_profiles` is still written for the MCP tools but no screen reads it.

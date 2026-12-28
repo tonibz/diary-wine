@@ -3,13 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   Camera,
   Images,
   Loader2,
-  ScrollText,
   X,
-  History,
   AlertTriangle,
   RotateCcw,
 } from "lucide-react";
@@ -32,6 +29,7 @@ import { captureClientError } from "@/lib/sentry-browser";
 import { errorFields, toError } from "@/lib/to-error";
 import { readPhotoMeta, reverseGeocodeCity } from "@/lib/photo-meta";
 import { Button } from "@/components/ui/button";
+import { ListTabs } from "@/components/PageTabs";
 import { withTimeout, TimeoutError } from "@/lib/with-timeout";
 import { createStageTimer } from "@/lib/stage-timer";
 import { i18next } from "@/i18n";
@@ -513,19 +511,16 @@ function MenuScanPage() {
   const finishedWithFailures = !!pagesRead && failedPages.length > 0;
 
   return (
-    <div className="px-5 pt-6 pb-8">
-      <div className="flex items-center justify-between mb-5">
-        <Link to="/diary" className="flex items-center gap-1 text-sm text-muted-foreground">
-          <ArrowLeft size={16} /> {t("nav.diary")}
+    <div className="px-6 pb-8 pt-10">
+      <ListTabs on="restaurant">
+        <Link to="/menus" className="grid h-11 place-items-center text-sm text-muted-foreground">
+          {t("menu.scan.pastScans")}
         </Link>
-        <Link to="/menus" className="flex items-center gap-1 text-sm text-muted-foreground">
-          <History size={15} /> {t("menu.scan.pastScans")}
-        </Link>
-      </div>
+      </ListTabs>
 
       <header className="mb-6">
-        <h1 className="text-3xl font-serif text-primary">{t("menu.scan.title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("menu.scan.subtitle")}</p>
+        <h1 className="hand hand-lg text-primary">{t("lists.whatToOrder")}</h1>
+        <p className="mt-3.5 max-w-[300px] text-muted-foreground">{t("menu.scan.subtitle")}</p>
       </header>
 
       {pages.length > 0 && (
@@ -533,7 +528,7 @@ function MenuScanPage() {
           {pages.map((p, i) => (
             <li
               key={p.preview}
-              className="relative aspect-[3/4] rounded-xl overflow-hidden bg-parchment"
+              className="relative aspect-[3/4] overflow-hidden border-[5px] border-foreground bg-parchment"
             >
               <img
                 src={p.preview}
@@ -555,14 +550,29 @@ function MenuScanPage() {
         </ul>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="outline" disabled={busy} onClick={() => cameraRef.current?.click()}>
-          <Camera size={16} /> {t("menu.scan.takePhoto")}
-        </Button>
-        <Button variant="outline" disabled={busy} onClick={() => galleryRef.current?.click()}>
-          <Images size={16} /> {t("menu.scan.choosePhotos")}
-        </Button>
-      </div>
+      {pages.length === 0 ? (
+        <>
+          <button type="button" className="btn-ink w-full" onClick={() => cameraRef.current?.click()}>
+            {t("menu.scan.takePhoto")}
+          </button>
+          <button type="button" className="mt-1 h-11 w-full font-medium" onClick={() => galleryRef.current?.click()}>
+            {t("menu.scan.choosePhotos")}
+          </button>
+        </>
+      ) : (
+        !busy &&
+        !finishedWithFailures &&
+        pages.length < 8 && (
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" onClick={() => cameraRef.current?.click()}>
+              <Camera size={16} /> {t("menu.scan.addPhoto")}
+            </Button>
+            <Button variant="outline" onClick={() => galleryRef.current?.click()}>
+              <Images size={16} /> {t("menu.scan.choosePhotos")}
+            </Button>
+          </div>
+        )
+      )}
       <input
         ref={cameraRef}
         type="file"
@@ -582,7 +592,7 @@ function MenuScanPage() {
 
       {/* Long lists take minutes; the user is told before, not during. */}
       {warned && !busy && pages.length > LONG_SCAN_PAGES && !pagesRead && (
-        <div className="mt-6 rounded-2xl border border-border bg-parchment/60 p-4">
+        <div className="mt-6 border-y border-border py-4">
           <p className="text-sm text-foreground">
             {t("menu.scan.longScanWarning", { count: pages.length })}
           </p>
@@ -591,7 +601,7 @@ function MenuScanPage() {
       )}
 
       {failure && (
-        <div className="mt-6 rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
+        <div className="mt-6 border-y border-destructive/50 py-4">
           <p className="flex gap-2 text-sm text-foreground">
             <AlertTriangle size={16} className="mt-0.5 flex-shrink-0 text-destructive" />
             <span>{failure}</span>
@@ -601,7 +611,7 @@ function MenuScanPage() {
 
       {/* Some pages read, some did not: keep what we have, retry only the rest. */}
       {!busy && pagesRead && failedPages.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-notebook">
+        <div className="mt-6 border-y border-border py-4">
           <p className="text-sm text-foreground">
             {t("menu.scan.partial.summary", { read: pagesRead.read, total: pagesRead.total })}
           </p>
@@ -634,8 +644,8 @@ function MenuScanPage() {
         <Button variant="ghost" className="w-full mt-6" onClick={startOver}>
           {t("menu.scan.startOver")}
         </Button>
-      ) : (
-      <Button className="w-full mt-6" disabled={!pages.length || busy} onClick={onRead}>
+      ) : pages.length > 0 && (
+      <Button className="mt-6 h-[3.25rem] w-full text-base" disabled={busy} onClick={onRead}>
         {reading ? (
           <>
             <Loader2 size={16} className="animate-spin" />
@@ -643,7 +653,6 @@ function MenuScanPage() {
           </>
         ) : (
           <>
-            <ScrollText size={16} />{" "}
             {warned && pages.length > LONG_SCAN_PAGES && !pagesRead
               ? t("menu.scan.startAnyway", { count: pages.length })
               : pages.length > 1
@@ -669,10 +678,10 @@ function MenuScanPage() {
             aria-valuemin={0}
             aria-valuemax={scanProgress.total}
             aria-valuenow={scanProgress.finished}
-            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="mt-2 h-1.5 w-full overflow-hidden bg-muted"
           >
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-300"
+              className="h-full bg-primary transition-[width] duration-300"
               style={{ width: `${(scanProgress.finished / Math.max(1, scanProgress.total)) * 100}%` }}
             />
           </div>
@@ -691,7 +700,8 @@ function MenuScanPage() {
         </p>
       )}
 
-      <p className="text-xs text-muted-foreground mt-3 text-center">{t("menu.scan.footnote")}</p>
+      {!pages.length && <img src="/ink/table.svg" alt="" className="mx-auto mt-9 w-[210px]" />}
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">{t("menu.scan.footnote")}</p>
     </div>
   );
 }

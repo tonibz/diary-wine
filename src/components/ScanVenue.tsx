@@ -52,7 +52,7 @@ export function ScanVenue({
 
   if (editing) {
     return (
-      <section className="mb-5 rounded-2xl border border-border bg-card p-4 space-y-3 shadow-notebook">
+      <section className="mb-5 border-y border-border py-4 space-y-3">
         <div className="space-y-2">
           <Label htmlFor="venue-name">{t("menu.venue.place")}</Label>
           <Input
@@ -120,12 +120,12 @@ export function ScanVenue({
 
   if (known) {
     return (
-      <p className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
+      <p className="mb-3 flex items-center gap-2 text-[13px] text-muted-foreground">
         <MapPin size={13} /> {t("menu.venue.savedAs", { place })}
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="inline-flex items-center gap-1 underline"
+          className="inline-flex h-11 items-center gap-1 underline"
         >
           <Pencil size={11} /> {t("menu.venue.edit")}
         </button>
@@ -136,7 +136,7 @@ export function ScanVenue({
   if (dismissed) return null;
 
   return (
-    <section className="mb-5 rounded-2xl border border-border bg-parchment/60 p-4">
+    <section className="mb-5 border-y border-border py-4">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-foreground">
           {t("menu.venue.prompt")}{" "}
@@ -146,7 +146,7 @@ export function ScanVenue({
           type="button"
           onClick={() => setDismissed(true)}
           aria-label={t("menu.venue.dismiss")}
-          className="text-muted-foreground"
+          className="-mr-3 -mt-3 grid h-11 w-11 flex-none place-items-center text-muted-foreground"
         >
           <X size={15} />
         </button>

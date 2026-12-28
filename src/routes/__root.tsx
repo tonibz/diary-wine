@@ -20,17 +20,17 @@ function NotFoundComponent() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="paper flex min-h-screen items-center justify-center bg-background px-6">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">{t("notFound.title")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <img src="/ink/corkscrew.svg" alt="" className="mx-auto h-[150px]" />
+        <h1 className="hand hand-md mt-6 text-balance text-primary">{t("notFound.title")}</h1>
+        <p className="mt-3 text-muted-foreground">
           {t("notFound.message")}
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="btn-ink px-8"
           >
             {t("notFound.home")}
           </Link>
@@ -48,12 +48,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="paper flex min-h-screen items-center justify-center bg-background px-6">
       <div className="max-w-md text-center">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           Algo ha fallado al cargar la página. Recárgala y, si sigue igual, vuelve en un rato.
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-3 text-muted-foreground">
           Something went wrong loading the page. Reload it, and if it keeps happening, come back in a little while.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -62,13 +62,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="btn-ink px-8"
           >
             Probar otra vez / Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="grid min-h-11 place-items-center px-5 font-medium underline underline-offset-4"
           >
             Inicio / Home
           </a>
@@ -95,7 +95,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=Nothing+You+Could+Do&display=swap" },
     ],
   }),
   shellComponent: RootShell,
@@ -129,7 +129,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         {/* Without this every toast.error() in the app is silent. */}
-        <Toaster position="top-center" richColors closeButton />
+        <Toaster position="bottom-center" offset={{ bottom: "5.5rem" }} mobileOffset={{ bottom: "5.5rem" }} closeButton />
       </LanguageProvider>
     </QueryClientProvider>
   );

@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       ai_usage: {
@@ -21,7 +16,6 @@ export type Database = {
           kind: string
           user_id: string | null
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -50,7 +44,6 @@ export type Database = {
           wikipedia_langs: string | null
           wikipedia_title: string | null
         }
-        ComputedFields: never
         Insert: {
           country?: string | null
           grape_count?: number | null
@@ -93,7 +86,6 @@ export type Database = {
           wikipedia_langs: string | null
           wikipedia_title: string | null
         }
-        ComputedFields: never
         Insert: {
           country?: string | null
           grape_count?: number | null
@@ -142,7 +134,6 @@ export type Database = {
           user_id: string
           wine_vintage_id: string
         }
-        ComputedFields: never
         Insert: {
           back_photo_url?: string | null
           company?: string | null
@@ -205,7 +196,6 @@ export type Database = {
           raw_response: Json | null
           recognition_id: string
         }
-        ComputedFields: never
         Insert: {
           back?: Json | null
           created_at?: string | null
@@ -256,7 +246,6 @@ export type Database = {
           raw_response: Json | null
           recognition_id: string
         }
-        ComputedFields: never
         Insert: {
           condition: string
           created_at?: string | null
@@ -308,7 +297,6 @@ export type Database = {
           reference_value: Json | null
           user_resolved_to: string | null
         }
-        ComputedFields: never
         Insert: {
           agrees?: boolean | null
           appellation_match_score?: number | null
@@ -368,7 +356,6 @@ export type Database = {
           visual_reason: string | null
           visual_same_wine: boolean | null
         }
-        ComputedFields: never
         Insert: {
           candidate_wine_id?: string | null
           created_at?: string
@@ -421,7 +408,7 @@ export type Database = {
       }
       menu_items: {
         Row: {
-          attributes: NonNullable<Json>
+          attributes: Json
           by_the_glass: boolean
           created_at: string
           currency: string | null
@@ -446,9 +433,8 @@ export type Database = {
           truncated: boolean
           wine_type: string | null
         }
-        ComputedFields: never
         Insert: {
-          attributes?: NonNullable<Json>
+          attributes?: Json
           by_the_glass?: boolean
           created_at?: string
           currency?: string | null
@@ -474,7 +460,7 @@ export type Database = {
           wine_type?: string | null
         }
         Update: {
-          attributes?: NonNullable<Json>
+          attributes?: Json
           by_the_glass?: boolean
           created_at?: string
           currency?: string | null
@@ -530,14 +516,13 @@ export type Database = {
           restaurant_unknown: boolean
           scanned_at: string
           scanned_by: string | null
-          skipped_categories: NonNullable<Json>
+          skipped_categories: Json
           skipped_count: number
           superseded: boolean
           superseded_by: string | null
           user_id: string
           venue_note: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -551,7 +536,7 @@ export type Database = {
           restaurant_unknown?: boolean
           scanned_at?: string
           scanned_by?: string | null
-          skipped_categories?: NonNullable<Json>
+          skipped_categories?: Json
           skipped_count?: number
           superseded?: boolean
           superseded_by?: string | null
@@ -571,7 +556,7 @@ export type Database = {
           restaurant_unknown?: boolean
           scanned_at?: string
           scanned_by?: string | null
-          skipped_categories?: NonNullable<Json>
+          skipped_categories?: Json
           skipped_count?: number
           superseded?: boolean
           superseded_by?: string | null
@@ -596,7 +581,6 @@ export type Database = {
           id: string
           language: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -622,9 +606,8 @@ export type Database = {
           image_hash: string
           model_name: string
           prompt_hash: string
-          result: NonNullable<Json>
+          result: Json
         }
-        ComputedFields: never
         Insert: {
           back_image_hash?: string | null
           created_at?: string
@@ -633,7 +616,7 @@ export type Database = {
           image_hash: string
           model_name: string
           prompt_hash: string
-          result: NonNullable<Json>
+          result: Json
         }
         Update: {
           back_image_hash?: string | null
@@ -643,7 +626,7 @@ export type Database = {
           image_hash?: string
           model_name?: string
           prompt_hash?: string
-          result?: NonNullable<Json>
+          result?: Json
         }
         Relationships: []
       }
@@ -662,7 +645,6 @@ export type Database = {
           raw_response: Json | null
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           cache_hit?: boolean
           confidence?: number | null
@@ -715,7 +697,6 @@ export type Database = {
           updated_at: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           acted_on?: boolean
           created_at?: string
@@ -770,7 +751,6 @@ export type Database = {
           updated_at: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           avg_alcohol?: number | null
           avg_vintage_age?: number | null
@@ -803,7 +783,6 @@ export type Database = {
           source: Database["public"]["Enums"]["wine_data_source"]
           wine_id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -842,7 +821,6 @@ export type Database = {
           user_id: string
           wine_id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           field_name: string
@@ -879,7 +857,6 @@ export type Database = {
           vintage: number | null
           wine_id: string
         }
-        ComputedFields: never
         Insert: {
           alcohol_percent?: number | null
           created_at?: string
@@ -912,7 +889,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           data_source: Database["public"]["Enums"]["wine_data_source"]
-          field_sources: NonNullable<Json>
+          field_sources: Json
           grapes: string[] | null
           id: string
           label_image_url: string | null
@@ -923,7 +900,6 @@ export type Database = {
           region: string | null
           wine_type: Database["public"]["Enums"]["wine_type"] | null
         }
-        ComputedFields: never
         Insert: {
           appellation?: string | null
           classification?: string | null
@@ -931,7 +907,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           data_source?: Database["public"]["Enums"]["wine_data_source"]
-          field_sources?: NonNullable<Json>
+          field_sources?: Json
           grapes?: string[] | null
           id?: string
           label_image_url?: string | null
@@ -949,7 +925,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           data_source?: Database["public"]["Enums"]["wine_data_source"]
-          field_sources?: NonNullable<Json>
+          field_sources?: Json
           grapes?: string[] | null
           id?: string
           label_image_url?: string | null
@@ -1022,7 +998,7 @@ export type Database = {
         }[]
       }
       normalize_wine_text: { Args: { t: string }; Returns: string }
-      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
+      show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       unaccent: { Args: { "": string }; Returns: string }
     }
@@ -1042,6 +1018,7 @@ export type Database = {
         | "red"
         | "white"
         | "rose"
+        | "orange"
         | "sparkling"
         | "dessert"
         | "fortified"
@@ -1184,7 +1161,16 @@ export const Constants = {
       ],
       price_context_kind: ["restaurant", "shop", "online", "other"],
       wine_data_source: ["label", "inferred", "user"],
-      wine_type: ["red", "white", "rose", "sparkling", "dessert", "fortified"],
+      wine_type: [
+        "red",
+        "white",
+        "rose",
+        "orange",
+        "sparkling",
+        "dessert",
+        "fortified",
+      ],
     },
   },
 } as const
+

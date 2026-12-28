@@ -77,7 +77,7 @@ function Consent() {
           <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
             <Wine size={24} />
           </div>
-          <h1 className="text-2xl font-serif text-primary text-center">
+          <h1 className="hand hand-sm text-center text-primary">
             Connect {clientName} to Wine Diary
           </h1>
         </div>

@@ -1,23 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useAsyncData } from "@/lib/use-async-data";
-import { countryName } from "@/lib/country-name";
-import { captureClientError } from "@/lib/sentry-browser";
-import { errorFields, toError } from "@/lib/to-error";
-import { ErrorState } from "@/components/ErrorState";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { i18next } from "@/i18n";
+import { BigGlass } from "@/components/Ink";
+import { ErrorState } from "@/components/ErrorState";
+import { PastedPhoto } from "@/components/diary/PastedPhoto";
+import { countryName } from "@/lib/country-name";
+import { useDiary } from "@/lib/diary-entries";
 import { formatNumber } from "@/lib/format";
-import { supabase } from "@/integrations/supabase/client";
-import { Sparkles } from "lucide-react";
-
-type Taste = {
-  type_split: Record<string, number>;
-  top_countries: Array<{ key: string; count: number }>;
-  top_grapes: Array<{ key: string; count: number }>;
-  avg_vintage_age: number | null;
-  avg_alcohol: number | null;
-  entry_count: number;
-};
+import { MIN_RATED, tasteFromRatings, type RatedTaste } from "@/lib/taste-from-ratings";
+import { cn } from "@/lib/utils";
+import { i18next } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated/taste")({
   head: () => ({
@@ -33,218 +25,143 @@ export const Route = createFileRoute("/_authenticated/taste")({
   component: TastePage,
 });
 
+const oneDecimal = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 function TastePage() {
-  const { t: tr } = useTranslation();
-  const { data, error, loading, reload } = useAsyncData("/taste", async () => {
-    const { data: userRes, error: userErr } = await supabase.auth.getUser();
-    if (userErr) throw userErr;
-    if (!userRes.user) throw new Error("No session");
-    const { data: row, error: profileErr } = await supabase
-      .from("taste_profiles")
-      .select("*")
-      .eq("user_id", userRes.user.id)
-      .maybeSingle();
-    if (profileErr) throw profileErr;
-    // Secondary extra: entries join wines through wine_vintages since the
-    // wine/vintage split. A failure here must never hide the profile itself.
-    let otherCount = 0;
-    try {
-      const { count, error: countErr } = await supabase
-        .from("entries")
-        .select("vintage_row:wine_vintages!inner(wine:wines!inner(wine_type))", {
-          count: "exact",
-          head: true,
-        })
-        .eq("status", "tasted")
-        .not("vintage_row.wine.wine_type", "in", "(red,white)");
-      if (countErr) throw countErr;
-      otherCount = count ?? 0;
-    } catch (e) {
-      captureClientError(toError(e), { route: "/taste", ...errorFields(e) });
-    }
-    return { profile: (row as unknown as Taste | null) ?? null, otherCount };
-  });
-
-  if (loading) {
-    return (
-      <div className="px-5 pt-8 pb-8">
-        <h1 className="text-4xl font-serif text-primary">{tr("taste.title")}</h1>
-        <p className="text-muted-foreground mt-6 text-sm">{tr("common.loading")}</p>
-      </div>
-    );
-  }
-
-  // A read failure must never look like "you have no profile yet".
-  if (error || !data) {
-    return (
-      <div className="px-5 pt-8 pb-8">
-        <h1 className="text-4xl font-serif text-primary">{tr("taste.title")}</h1>
-        <ErrorState onRetry={reload} />
-      </div>
-    );
-  }
-
-  const t = data.profile;
-  const otherCount = data.otherCount;
-
-  if (!t) {
-    return <div className="px-5 pt-8 pb-8"><h1 className="text-4xl font-serif text-primary">{tr("taste.title")}</h1>
-      <p className="text-muted-foreground mt-6">{tr("taste.emptyHint")}</p></div>;
-  }
-
-  if (t.entry_count < 5) {
-    return (
-      <div className="px-5 pt-8 pb-8">
-        <h1 className="text-4xl font-serif text-primary">{tr("taste.title")}</h1>
-        <div className="mt-8 rounded-2xl bg-card p-8 border border-border shadow-notebook text-center">
-          <Sparkles className="mx-auto text-primary mb-3" size={32} />
-          <p className="font-serif text-2xl text-foreground">{tr("taste.progress", { count: t.entry_count, target: 5 })}</p>
-          <p className="text-muted-foreground mt-2 text-sm">
-            {tr("taste.progressHint")}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const red = t.type_split.red ?? 0;
-  const white = t.type_split.white ?? 0;
-  const other = Object.entries(t.type_split).filter(([k]) => k !== "red" && k !== "white").reduce((a, [, v]) => a + v, 0);
-  const total = red + white + other;
-  const summary = buildSummary(t, red, white);
-  const maxGrape = Math.max(1, ...t.top_grapes.map((g) => g.count));
+  const { t } = useTranslation();
+  const { entries, error, reload } = useDiary();
+  const taste = useMemo(() => (entries ? tasteFromRatings(entries) : null), [entries]);
 
   return (
-    <div className="px-5 pt-8 pb-8 space-y-6">
-      <header>
-        <h1 className="text-4xl font-serif text-primary">{tr("taste.title")}</h1>
-        <p className="mt-3 text-foreground leading-relaxed">{summary}</p>
-      </header>
+    <div className="px-6 pb-9 pt-14">
+      <h1 className="hand hand-xl text-primary">{t("taste.title")}</h1>
+      {error ? (
+        <ErrorState onRetry={reload} />
+      ) : !taste ? (
+        <p className="late mt-6 text-muted-foreground">{t("common.loading")}</p>
+      ) : taste.rated < MIN_RATED ? (
+        <NotYet rated={taste.rated} />
+      ) : (
+        <Picture taste={taste} />
+      )}
+    </div>
+  );
+}
 
-      <section className="rounded-2xl bg-card p-5 border border-border shadow-notebook">
-        <h2 className="font-serif text-lg mb-4">{tr("taste.colours")}</h2>
-        <Donut red={red} white={white} other={other} />
-        <div className="mt-4 flex justify-center gap-4 text-xs">
-          <Legend colour="var(--primary)" label={`${tr("wineType.red")} · ${red}`} />
-          <Legend colour="oklch(0.85 0.05 85)" label={`${tr("wineType.white")} · ${white}`} />
-          {other > 0 && <Legend colour="var(--muted-foreground)" label={`${tr("taste.other")} · ${other}`} />}
-        </div>
-        {otherCount > 0 && (
-          <p className="mt-3 text-xs text-muted-foreground text-center">
-            {tr("taste.otherNote")}
-          </p>
-        )}
-        <p className="sr-only">{tr("taste.totalUsed", { count: total })}</p>
-      </section>
+function NotYet({ rated }: { rated: number }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="hand hand-md mt-9">{t("taste.rateFive")}</p>
+      <div className="mt-8 flex gap-2.5" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <BigGlass key={n} level={n <= rated ? 0.6 : 0} width={56} />
+        ))}
+      </div>
+      <p className="mt-4 text-muted-foreground">{t("taste.ofFive", { count: rated, target: MIN_RATED })}</p>
+      <Link to={rated ? "/diary" : "/add"} className="btn-ink mt-8">
+        {rated ? t("taste.goRate") : t("diary.scanBottle")}
+      </Link>
+    </>
+  );
+}
 
-      {t.top_countries.length > 0 && (
-        <section className="rounded-2xl bg-card p-5 border border-border shadow-notebook">
-          <h2 className="font-serif text-lg mb-3">{tr("taste.topCountries")}</h2>
-          <ul className="space-y-2">
-            {t.top_countries.map((c) => {
-              const max = t.top_countries[0].count;
+function Heading({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <>
+      <h2 className="mt-11 font-semibold">{title}</h2>
+      {hint && <p className="mt-0.5 text-[13px] text-muted-foreground">{hint}</p>}
+    </>
+  );
+}
+
+function Picture({ taste }: { taste: RatedTaste }) {
+  const { t } = useTranslation();
+  const { most, best, pair } = taste;
+  const wines = (count: number) => t("common.wineCount", { count });
+  return (
+    <>
+      {most && (
+        <p className="hand hand-sm mt-7">
+          {!best || best === most
+            ? t("taste.mostAndBest", { most: countryName(most, t), context: best ? "same" : "only" })
+            : t("taste.mostNotBest", { most: countryName(most, t), best: countryName(best, t) })}
+        </p>
+      )}
+
+      {taste.grapes.length > 0 && (
+        <section>
+          <Heading title={t("taste.glasses.title")} hint={t(taste.extremes ? "taste.glasses.extremes" : "taste.glasses.hint")} />
+          <ul className="mt-5 grid grid-cols-4 gap-x-2.5 gap-y-7 max-[359px]:grid-cols-2">
+            {taste.grapes.map((g) => (
+              <li key={g.name}>
+                <Link to="/search" search={{ q: g.name }} className="block text-center">
+                  <span className="flex justify-center">
+                    <BigGlass level={g.average / 5} width={70} />
+                  </span>
+                  <span className="hand hand-sm mt-2 block text-primary">{oneDecimal(g.average)}</span>
+                  <span className="mt-1.5 block hyphens-auto break-words text-sm font-medium leading-tight">{g.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-muted-foreground">{wines(g.count)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {pair && (
+        <section>
+          <Heading title={t("taste.pair.title")} hint={t("taste.pair.hint", { grape: pair.grape })} />
+          <div className="mt-5 grid grid-cols-2 items-end gap-[26px]">
+            {pair.sides.map((s) => (
+              <Link key={s.name} to="/search" search={{ q: `${s.name} ${pair.grape}` }} className="block">
+                <PastedPhoto id={s.entry.id} src={s.entry.display_photo} alt="" />
+                <span className="hand hand-sm mt-4 block text-primary">{oneDecimal(s.average)}</span>
+                <span className="mt-1.5 block font-medium leading-tight">{s.name}</span>
+                <span className="mt-0.5 block text-[13px] text-muted-foreground">{wines(s.count)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {taste.countries.length > 0 && (
+        <section>
+          <Heading title={t("taste.places.title")} />
+          <div className="mt-1.5 flex py-1.5 text-[13px] text-muted-foreground" aria-hidden="true">
+            <span className="flex-1">{t("add.field.country")}</span>
+            <span className="w-16 text-right">{t("taste.places.wines")}</span>
+            <span className="w-[74px] text-right">{t("taste.places.average")}</span>
+          </div>
+          <ul>
+            {taste.countries.map((c, i) => {
+              const name = countryName(c.name, t);
               return (
-                <li key={c.key}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span>{countryName(c.key, tr)}</span>
-                    <span className="text-muted-foreground">{c.count}</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full bg-primary" style={{ width: `${(c.count / max) * 100}%` }} />
-                  </div>
+                <li key={c.name} className="border-t border-border/70">
+                  <Link
+                    to="/search"
+                    search={{ q: name }}
+                    aria-label={t("taste.places.row", { name, count: c.count, average: oneDecimal(c.average) })}
+                    className={cn("flex h-[46px] items-center", i === 0 && "font-semibold text-primary")}
+                  >
+                    <span className="flex-1">
+                      <span className="relative">
+                        {name}
+                        {i === 0 && (
+                          <img src="/ink/under.svg" alt="" className="absolute -bottom-2 -left-1 h-[7px] w-[calc(100%+8px)] max-w-none" />
+                        )}
+                      </span>
+                    </span>
+                    <span className="w-16 text-right">{c.count}</span>
+                    <span className="w-[74px] text-right">{oneDecimal(c.average)}</span>
+                  </Link>
                 </li>
               );
             })}
           </ul>
         </section>
       )}
-
-      {t.top_grapes.length > 0 && (
-        <section className="rounded-2xl bg-card p-5 border border-border shadow-notebook">
-          <h2 className="font-serif text-lg mb-3">{tr("taste.topGrapes")}</h2>
-          <div className="flex flex-wrap gap-2">
-            {t.top_grapes.map((g) => {
-              const scale = 0.9 + (g.count / maxGrape) * 0.9;
-              return (
-                <span
-                  key={g.key}
-                  style={{ fontSize: `${scale}rem` }}
-                  className="rounded-full bg-primary/10 text-primary px-3 py-1 font-serif"
-                >
-                  {g.key}
-                </span>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="grid grid-cols-2 gap-3">
-        <Stat
-          label={tr("taste.averageAge")}
-          value={t.avg_vintage_age ? tr("taste.years", { count: t.avg_vintage_age, value: formatNumber(t.avg_vintage_age) }) : "—"}
-        />
-        <Stat
-          label={tr("taste.averageAlcohol")}
-          value={t.avg_alcohol ? `${formatNumber(t.avg_alcohol, { maximumFractionDigits: 1 })}%` : "—"}
-        />
-      </section>
-    </div>
-  );
-}
-
-/**
- * Assembled from translated fragments, never concatenated English, so each
- * language can phrase the whole sentence its own way.
- */
-function buildSummary(t: Taste, red: number, white: number): string {
-  const total = red + white;
-  if (total === 0) return i18next.t("taste.summary.startingOut");
-  const bias =
-    red > white * 1.3 ? "leanRed" : white > red * 1.3 ? "leanWhite" : "even";
-  const grape = t.top_grapes[0]?.key;
-  const topCountry = t.top_countries[0]?.key;
-  const country = topCountry ? countryName(topCountry, i18next.t) : undefined;
-  const variant = grape && country ? "grapeCountry" : grape ? "grape" : country ? "country" : "plain";
-  return i18next.t(`taste.summary.${bias}.${variant}`, { grape, country });
-}
-
-function Donut({ red, white, other }: { red: number; white: number; other: number }) {
-  const total = red + white + other || 1;
-  const r = 46;
-  const c = 2 * Math.PI * r;
-  const segs = [
-    { v: red, colour: "var(--primary)" },
-    { v: white, colour: "oklch(0.85 0.05 85)" },
-    { v: other, colour: "var(--muted-foreground)" },
-  ];
-  let offset = 0;
-  return (
-    <svg viewBox="0 0 120 120" className="mx-auto w-40 h-40 -rotate-90">
-      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--muted)" strokeWidth="14" />
-      {segs.map((s, i) => {
-        if (s.v === 0) return null;
-        const dash = (s.v / total) * c;
-        const el = (
-          <circle key={i} cx="60" cy="60" r={r} fill="none" stroke={s.colour}
-            strokeWidth="14" strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={-offset} strokeLinecap="butt" />
-        );
-        offset += dash;
-        return el;
-      })}
-    </svg>
-  );
-}
-
-function Legend({ colour, label }: { colour: string; label: string }) {
-  return <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colour }} />{label}</span>;
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl bg-card p-4 border border-border shadow-notebook">
-      <p className="text-xs text-muted-foreground uppercase tracking-wide">{label}</p>
-      <p className="font-serif text-2xl mt-1">{value}</p>
-    </div>
+      <p className="mt-6 text-[13px] text-muted-foreground">{t("taste.basedOn", { count: taste.rated })}</p>
+    </>
   );
 }

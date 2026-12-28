@@ -10,7 +10,7 @@
     "freeToStart": "Gratis para empezar",
     "hero": {
       "title": "Recuerda cada vino que te gustó",
-      "text": "Haz una foto a la botella y Wine Diary rellena la ficha. En un restaurante, fotografía la carta y te dice qué pedir."
+      "text": "Haz una foto a la botella. Wine Diary lee la etiqueta y la pega en una página de tu diario."
     },
     "example": {
       "label": "Ejemplo",
@@ -20,29 +20,27 @@
       "type": "Tipo",
       "typeValue": "Tinto",
       "grape": "Uva",
-      "read": "Leído",
-      "deduced": "Deducido",
       "caption": "Te dice qué ha leído y qué ha deducido. Si un dato no está en la etiqueta, lo verás marcado.",
       "photoAlt": "Etiqueta de una botella de Viña Bosconia 2004"
     },
     "list": {
       "title": "Sesenta vinos en la carta. Estos son para ti.",
-      "reason": "Tempranillo de Rioja, como el Viña Bosconia al que diste 5 estrellas.",
-      "text": "Se basa en lo que has probado tú, no en la opinión de otros."
-    },
-    "steps": {
-      "one": "Fotografía la botella.",
-      "two": "Puntúa lo que has probado.",
-      "three": "Pide mejor la próxima vez."
+      "reason": "Tempranillo de Rioja, como el Viña Bosconia al que diste 5 copas.",
+      "text": "Haz una foto a la carta y te marca los que más te van a gustar. Se basa en lo que has probado tú, no en la opinión de otros."
     },
     "close": {
       "text": "Tu diario solo lo ves tú, y puedes descargarlo cuando quieras."
+    },
+    "taste": {
+      "title": "Va descubriendo lo que te gusta.",
+      "text": "Puntúa cada vino de una a cinco copas. A partir de cinco vinos empiezas a ver tu gusto: las uvas que te encantan, las que no y de dónde vienen."
     }
   },
   "wineType": {
     "red": "Tinto",
     "white": "Blanco",
     "rose": "Rosado",
+    "orange": "Naranja",
     "sparkling": "Espumoso",
     "dessert": "Dulce",
     "fortified": "Generoso"
@@ -75,10 +73,12 @@
   "nav": {
     "diary": "Diario",
     "wishlist": "Por probar",
-    "taste": "Mi gusto",
+    "taste": "Gustos",
     "menus": "Cartas",
     "settings": "Ajustes",
-    "add": "Apuntar un vino"
+    "add": "Añadir",
+    "lists": "Listas",
+    "main": "Principal"
   },
   "diary": {
     "metaTitle": "Mi diario — Wine Diary",
@@ -106,13 +106,22 @@
     "emptyTitle": "Te espera tu primera botella",
     "emptyHint": "Toca el botón + y apunta el primer vino que quieras recordar.",
     "emptyFiltered": "Nada coincide con eso.",
-    "emptyFilteredHint": "Prueba a quitar los filtros."
+    "emptyFilteredHint": "Prueba a quitar los filtros.",
+    "winesSince_one": "{{count}} vino desde {{month}}",
+    "winesSince_other": "{{count}} vinos desde {{month}}",
+    "searchShort": "Nombre, uva, lugar",
+    "allWines_one": "Todos ({{count}} vino)",
+    "allWines_other": "Los {{count}} vinos",
+    "firstWine": "Aquí va tu primer vino",
+    "firstHint": "Haz una foto de una botella. Leo la etiqueta y la pongo en la página.",
+    "scanBottle": "Escanear una botella",
+    "usePhotos": "Usar fotos que ya tengo"
   },
   "entry": {
     "metaTitle": "Esta botella — Wine Diary",
     "metaDescription": "Todo lo que apuntaste sobre esta botella.",
-    "starsCount_one": "{{count}} estrella",
-    "starsCount_other": "{{count}} estrellas",
+    "starsCount_one": "{{count}} copa",
+    "starsCount_other": "{{count}} copas",
     "notFound": "No encuentro esa cata",
     "wineAltFallback": "vino",
     "onWishlist": "Por probar",
@@ -167,6 +176,35 @@
       "convertedToTasting": "Pasado a tu diario.",
       "uploadFailed": "No se pudo subir la foto",
       "deleteConfirm": "¿Borrar este apunte? No se puede deshacer."
+    },
+    "ratingOutOf": "{{count}} de 5",
+    "notRated": "Sin nota",
+    "book": {
+      "back": "Volver al diario",
+      "backToSearch": "Volver a la búsqueda",
+      "previous": "Vino anterior",
+      "next": "Vino siguiente",
+      "guess": "¿seguro?",
+      "addNote": "Escribe algo",
+      "with": "con {{name}}",
+      "photoOf": "Foto de {{name}}",
+      "notSaved": "No se ha guardado. Prueba otra vez."
+    },
+    "edit": {
+      "title": "Editar esta página",
+      "boughtAt": "Comprado en",
+      "notSaid": "Sin indicar",
+      "commas": "Sepáralas con comas.",
+      "shared": "Este vino lo añadió otra persona, así que solo puedes rellenar lo que falta.",
+      "removeBack": "Quitar la contraetiqueta",
+      "delete": "Borrar este vino",
+      "deleteTitle": "¿Borrar este vino de tu diario?",
+      "deleteBody": "Se borran también tu puntuación y tus notas. No se puede deshacer.",
+      "deleteNo": "Dejarlo",
+      "leaveTitle": "¿Salir sin guardar?",
+      "leaveBody": "Perderás los cambios.",
+      "leaveYes": "Salir",
+      "leaveNo": "Seguir editando"
     }
   },
   "add": {
@@ -190,7 +228,8 @@
       "backLabel": "Contraetiqueta",
       "backHint": "Añade también la contraetiqueta: suele llevar el alcohol y las uvas.",
       "reading": "Leyendo la etiqueta…",
-      "inferredNote": "Deducido de la denominación, no leído en la etiqueta: {{fields}}. Conviene comprobarlo."
+      "inferredNote": "Deducido de la denominación, no leído en la etiqueta: {{fields}}. Conviene comprobarlo.",
+      "remove": "Quitar esta foto"
     },
     "bulk": {
       "title": "Subir varias fotos",
@@ -256,7 +295,7 @@
     },
     "save": {
       "diary": "Guardar en mi diario",
-      "wishlist": "Añadir a por probar"
+      "wishlist": "Guardar para probar"
     },
     "merge": {
       "title": "¿Es el mismo vino?",
@@ -281,17 +320,26 @@
       "saveFailed": "No se pudo guardar"
     },
     "readingFailed": "No he podido leer la foto que has subido",
-    "serviceUnavailable": "El servicio de lectura de vinos no está configurado"
+    "serviceUnavailable": "El servicio de lectura de vinos no está configurado",
+    "review": {
+      "title": "¿Es este?",
+      "from": "De",
+      "guessNote": "La etiqueta no dice lo que está marcado con «¿seguro?». Lo he deducido, así que compruébalo.",
+      "change": "Cambiar o añadir algo",
+      "paste": "Pegarlo en mi diario",
+      "notThis": "No es este",
+      "byHand": "Escribirlo a mano"
+    }
   },
   "bulk": {
     "meta": {
-      "title": "Subir varias — Wine Diary",
+      "title": "Varias fotos | Wine Diary",
       "description": "Sube de una vez todas las fotos que tengas acumuladas.",
       "ogTitle": "Subir varias",
       "ogDescription": "Sube de una vez todas las fotos que tengas acumuladas."
     },
     "pick": {
-      "heading": "Subir varias",
+      "heading": "Varias fotos a la vez",
       "take": "Hacer una foto",
       "library": "Elegir de la galería",
       "pairHint": "¿Tienes el frontal y la contraetiqueta de la misma botella? Hazlas seguidas y te las emparejo.",
@@ -306,7 +354,8 @@
       "title": "¿Las leo ya?",
       "description_one": "Voy a leer {{count}} etiqueta. Cada una tarda un poco.",
       "description_other": "Voy a leer {{count}} etiquetas. Cada una tarda un poco.",
-      "start": "Adelante"
+      "start": "Adelante",
+      "overLimit": "Puedes leer {{limit}} etiquetas al día. Las que pasen de ahí, rellénalas a mano o vuelve a leerlas mañana."
     },
     "progress": {
       "uploading": "Preparando tus fotos",
@@ -319,8 +368,8 @@
       "readingAlt": "La etiqueta que estoy leyendo"
     },
     "review": {
-      "heading": "Repasar",
-      "intro": "Todavía no hay nada en tu diario. Ponles nota aquí si puedes, que es lo que construye tu perfil, y luego guarda.",
+      "heading": "Échales un vistazo",
+      "intro": "Todavía no hay nada en tu diario. Puntúa los que hayas probado y guarda.",
       "good": "Están bien",
       "check": "Conviene mirarlos",
       "bad": "Estos no los he leído",
@@ -403,7 +452,7 @@
   "settings": {
     "language": "Idioma",
     "languageHint": "La app cambia al momento.",
-    "metaTitle": "Ajustes — Wine Diary",
+    "metaTitle": "Ajustes | Wine Diary",
     "metaDescription": "Tu cuenta y tus preferencias.",
     "title": "Ajustes",
     "displayName": "Nombre",
@@ -438,53 +487,48 @@
     "privacyLink": "Política de privacidad"
   },
   "wishlist": {
-    "metaTitle": "Por probar — Wine Diary",
+    "metaTitle": "Por probar | Wine Diary",
     "metaDescription": "Botellas que has visto y quieres recordar para probarlas.",
-    "metaOgTitle": "Mi lista de por probar",
+    "metaOgTitle": "Por probar",
     "metaOgDescription": "Botellas que quieres probar algún día.",
     "title": "Por probar",
     "subtitle": "Botellas que has visto y te apetece probar.",
     "emptyTitle": "Todavía no hay nada en la lista",
-    "emptyHint": "¿Has visto algo en una estantería o en la mesa de un amigo? Añádelo con el botón + y elige «Aún no lo he probado».",
-    "triedItNow": "Ya lo he probado"
+    "emptyHint": "¿Has visto una botella que te llama? Escanéala y guárdala aquí para otro día.",
+    "triedItNow": "Ya lo he probado",
+    "add": "Añadir un vino por probar",
+    "tick": "Ya he probado {{name}}",
+    "ask": "Ya lo has probado. ¿Qué tal estaba?",
+    "inDiary": "Ya está en tu diario.",
+    "open": "Abrir {{name}}"
   },
   "taste": {
-    "metaTitle": "Mi gusto — Wine Diary",
-    "metaDescription": "Un retrato de lo que te gusta, hecho con tu diario.",
-    "title": "Mi gusto",
-    "emptyHint": "Apunta unos vinos y esta página se irá llenando sola.",
-    "progress": "{{count}} de {{target}} por ahora",
-    "progressHint": "Unas botellas más y aquí aparecerá el retrato de tu gusto.",
-    "colours": "Los colores que sirves",
-    "other": "Otros",
-    "otherNote": "Los rosados, espumosos y demás siguen en tu diario; estas cifras se centran por ahora en tinto y blanco.",
-    "totalUsed": "En total se han usado {{count}} apuntes para el reparto.",
-    "topCountries": "Países que más repites",
-    "topGrapes": "Uvas a las que siempre vuelves",
-    "averageAge": "Edad media",
-    "averageAlcohol": "Alcohol medio",
-    "years": "{{value}} años",
-    "summary": {
-      "startingOut": "Acabas de empezar.",
-      "leanRed": {
-        "plain": "Te tira el tinto.",
-        "grape": "Te tira el tinto, con debilidad por la {{grape}}.",
-        "country": "Te tira el tinto, sobre todo de {{country}}.",
-        "grapeCountry": "Te tira el tinto, con debilidad por la {{grape}}, sobre todo de {{country}}."
-      },
-      "leanWhite": {
-        "plain": "Prefieres los blancos.",
-        "grape": "Prefieres los blancos, con debilidad por la {{grape}}.",
-        "country": "Prefieres los blancos, sobre todo de {{country}}.",
-        "grapeCountry": "Prefieres los blancos, con debilidad por la {{grape}}, sobre todo de {{country}}."
-      },
-      "even": {
-        "plain": "Repartes por igual entre tinto y blanco.",
-        "grape": "Repartes por igual entre tinto y blanco, con debilidad por la {{grape}}.",
-        "country": "Repartes por igual entre tinto y blanco, sobre todo de {{country}}.",
-        "grapeCountry": "Repartes por igual entre tinto y blanco, con debilidad por la {{grape}}, sobre todo de {{country}}."
-      }
-    }
+    "metaTitle": "Mis gustos | Wine Diary",
+    "metaDescription": "Lo que te gusta, según las notas de tu diario.",
+    "title": "Mis gustos",
+    "rateFive": "Puntúa cinco vinos y te digo qué te gusta.",
+    "ofFive": "{{count}} de {{target}}",
+    "goRate": "Puntuar los que ya tengo",
+    "mostNotBest": "Lo que más bebes: {{most}}. Lo que más te gusta: {{best}}.",
+    "mostAndBest_same": "Lo que más bebes: {{most}}. Lo que más te gusta: {{most}} también.",
+    "mostAndBest_only": "Lo que más bebes: {{most}}.",
+    "glasses": {
+      "title": "Cuanto más llena, más te gustó",
+      "hint": "Tu media de cada uva, sobre 5",
+      "extremes": "Tus dos mejores uvas y las dos peores, sobre 5"
+    },
+    "pair": {
+      "title": "La misma uva, dos respuestas",
+      "hint": "Los dos son {{grape}}"
+    },
+    "places": {
+      "title": "De dónde vienen",
+      "wines": "Vinos",
+      "average": "Media",
+      "row": "{{name}}: {{count}} vinos, {{average}} de 5"
+    },
+    "basedOn_one": "A partir del {{count}} vino que has puntuado.",
+    "basedOn_other": "A partir de los {{count}} vinos que has puntuado."
   },
   "menu": {
     "results": {
@@ -516,7 +560,7 @@
       "filledColour": "Color",
       "addToWishlist": "Por probar",
       "iOrderedThis": "Lo he pedido",
-      "onWishlist": "En tu lista de por probar",
+      "onWishlist": "En tu lista de por probar.",
       "logged": "Apuntado",
       "addedToWishlist": "Añadido a tu lista de por probar.",
       "loggedAddRating": "Apuntado. Ponle nota.",
@@ -548,7 +592,27 @@
         "vegan": "vegano"
       },
       "diaryTimeout": "He tardado demasiado en leer tu diario",
-      "scoringTimeout": "He tardado demasiado en calcular las sugerencias"
+      "scoringTimeout": "He tardado demasiado en calcular las sugerencias",
+      "currencyLabel_bottle": "Precios por botella en",
+      "currencyLabel_glass": "Precios por copa en",
+      "firstPick": ", mi primera opción",
+      "otherPick": ", también es buena opción",
+      "pickOf": "Opción {{rank}} de {{total}}",
+      "nextPick": "Siguiente",
+      "backToFirst": "Volver a la primera",
+      "noPicks": "Aquí nada destaca según lo que has puntuado.",
+      "close": "Cerrar",
+      "long": {
+        "anyColour": "Todos",
+        "anyPrice": "Cualquier precio",
+        "upTo": "Hasta {{price}}",
+        "picks": "Los que van contigo",
+        "whole": "La carta entera",
+        "search": "Buscar en esta carta",
+        "nothing": "En la carta no hay nada así.",
+        "marked_one": "{{count}} opción",
+        "marked_other": "{{count}} opciones"
+      }
     },
     "scan": {
       "metaTitle": "Escanear una carta de vinos — Wine Diary",
@@ -557,7 +621,7 @@
       "metaOgDescription": "Descubre qué vinos de la carta te gustarían.",
       "title": "Escanear una carta de vinos",
       "subtitle": "Fotografía la carta y te diré qué te gustaría.",
-      "pastScans": "Escaneos anteriores",
+      "pastScans": "Otras cartas",
       "takePhoto": "Hacer foto",
       "choosePhotos": "Elegir fotos",
       "pageAlt": "Página {{number}}",
@@ -601,7 +665,8 @@
         "salvagedPage_one": "Se guardó {{count}} vino: parte de una página quedó cortada.",
         "salvagedPage_other": "Se guardaron {{count}} vinos: parte de una página quedó cortada."
       },
-      "serviceUnavailable": "El servicio de lectura de vinos no está configurado"
+      "serviceUnavailable": "El servicio de lectura de vinos no está configurado",
+      "addPhoto": "Otra página"
     },
     "venue": {
       "place": "Lugar",
@@ -643,7 +708,7 @@
     }
   },
   "auth": {
-    "metaTitle": "Entrar — Wine Diary",
+    "metaTitle": "Entrar | Wine Diary",
     "metaDescription": "Lleva un diario de los vinos que bebes y descubre qué te gusta de verdad.",
     "appName": "Wine Diary",
     "tagline": "Recuerda los vinos que te gustaron. Acierta la próxima vez.",
@@ -674,7 +739,9 @@
       "leakedPassword": "Esa contraseña aparece en filtraciones conocidas. Elige otra.",
       "passwordTooShort": "Esa contraseña es demasiado corta."
     },
-    "privacyLink": "Política de privacidad"
+    "privacyLink": "Política de privacidad",
+    "startTitle": "Empieza tu diario",
+    "backTitle": "Me alegro de verte"
   },
   "errorState": {
     "title": "No he podido cargar esto",
@@ -693,8 +760,8 @@
     "wineTypeGeneric": "un {{type}}",
     "wineGeneric": "un vino",
     "praise": {
-      "rated_one": "puntuaste con 1 estrella",
-      "rated_other": "puntuaste con {{count}} estrellas",
+      "rated_one": "puntuaste con 1 copa",
+      "rated_other": "puntuaste con {{count}} copas",
       "enjoyedInMonth": "disfrutaste en {{month}}",
       "enjoyed": "disfrutaste"
     },
@@ -704,22 +771,24 @@
       "carafe": "la jarra",
       "half_bottle": "la media botella",
       "unknown": ""
-    }
+    },
+    "reasonCountry": "{{head}}. También de {{country}}: el {{name}} que {{praise}}.",
+    "wineTypeGeneric_orange": "un vino naranja"
   },
   "menus": {
     "back": "Diario",
-    "title": "Cartas de vinos",
+    "title": "Otras cartas",
     "subtitle": "Sitios donde has escaneado una carta, los más recientes primero.",
     "export": "Exportar precios (CSV)",
     "exportPreparing": "Preparando…",
     "exportFailed": "No he podido preparar la exportación. Prueba otra vez.",
     "emptyTitle": "Todavía no hay cartas",
     "emptyHint": "La próxima vez que te den una carta de vinos, hazle una foto y te digo qué pedir.",
-    "scanCta": "Escanear una carta",
-    "unnamed": "Carta sin nombre",
+    "scanCta": "Hacer foto a una carta",
+    "unnamed": "Sin nombre",
     "captured_one": "{{count}} vino guardado",
     "captured_other": "{{count}} vinos guardados",
-    "addPlace": "Añadir sitio",
+    "addPlace": "¿Dónde era?",
     "placePlaceholder": "Restaurante o bar de vinos",
     "saveFailed": "No he podido guardar el sitio"
   },
@@ -771,5 +840,25 @@
     "GB": "Reino Unido",
     "US": "Estados Unidos",
     "UY": "Uruguay"
+  },
+  "search": {
+    "metaTitle": "Buscar | Wine Diary",
+    "metaDescription": "Encuentra cualquier vino de tu diario.",
+    "label": "Busca en tus vinos",
+    "good": "4 copas o más",
+    "found_one": "{{count}} vino",
+    "found_other": "{{count}} vinos",
+    "nothing": "Nada todavía",
+    "nothingHint": "Prueba con la bodega, la uva o el país.",
+    "best": "Mejores primero",
+    "newest": "Recientes primero",
+    "times_one": "{{count}} vez",
+    "times_other": "{{count}} veces",
+    "more": "Ver más"
+  },
+  "lists": {
+    "restaurant": "Restaurante",
+    "toTry": "Por probar",
+    "whatToOrder": "Qué pedir"
   }
 }

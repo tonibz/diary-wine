@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { canonicalCountry } from "@/lib/country-name";
+import { canonicalCountry, countryName } from "@/lib/country-name";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { recogniseLabel, type RecognitionData } from "@/lib/recognise.functions";
@@ -56,13 +56,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { StarRating } from "@/components/StarRating";
+import { InkChoice } from "@/components/PageTabs";
+import { PastedPhoto } from "@/components/diary/PastedPhoto";
+import { formatDate } from "@/lib/format";
 import { toast } from "sonner";
-import { ArrowLeft, Camera, X, Loader2, Info, ImagePlus, Images, ScrollText } from "lucide-react";
+import { Camera, X, Loader2, Info, ImagePlus, Images } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { withTimeout } from "@/lib/with-timeout";
 import { useTranslation } from "react-i18next";
-import { wineTypeOptions } from "@/lib/wine-type";
+import { wineTypeLabel, wineTypeOptions } from "@/lib/wine-type";
 import { i18next } from "@/i18n";
 import type { LabelPairInput } from "@/lib/label-similarity";
 import { useAuth } from "@/lib/auth-context";
@@ -73,6 +76,8 @@ import { errorFields, toError } from "@/lib/to-error";
 
 export const Route = createFileRoute("/_authenticated/add")({
   head: () => ({ meta: [{ title: `${i18next.t("add.title")} — Wine Diary` }, { name: "description", content: i18next.t("add.title") }] }),
+  // "Add a wine to try" opens with that choice already made.
+  validateSearch: (s: Record<string, unknown>): { later?: true } => (s.later ? { later: true } : {}),
   component: AddPage,
 });
 
@@ -96,6 +101,7 @@ const emptyBottle: BottleForm = {
 function AddPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { later } = Route.useSearch();
   const recognise = useServerFn(recogniseLabel);
   const compare = useServerFn(compareLabels) as unknown as CompareFn;
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -117,7 +123,9 @@ function AddPage() {
   const [inferredFields, setInferredFields] = useState<string[]>([]);
   const [recognitionId, setRecognitionId] = useState<string | null>(null);
   const [modelData, setModelData] = useState<RecognitionData | null>(null);
-  const [status, setStatus] = useState<"tasted" | "interested">("tasted");
+  const [status, setStatus] = useState<"tasted" | "interested">(later ? "interested" : "tasted");
+  // The full form: opened by hand, or when a label could not be read.
+  const [formOpen, setFormOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [tastedOn, setTastedOn] = useState(format(new Date(), "yyyy-MM-dd"));
   const [tastedFromPhoto, setTastedFromPhoto] = useState(false);
@@ -200,6 +208,7 @@ function AddPage() {
     setRefCheck(null);
     setReferenceValues({});
     setNameInvalid(false);
+    setFormOpen(false);
   }
 
   // Restore on return. Photos are signed again from their paths: a signed URL
@@ -279,7 +288,12 @@ function AddPage() {
 
   function focusName() {
     const el = nameRef.current;
-    if (!el) return;
+    if (!el) {
+      // The form is closed: open it, then come back once the field exists.
+      setFormOpen(true);
+      window.setTimeout(() => nameRef.current?.focus(), 60);
+      return;
+    }
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     el.focus({ preventScroll: true });
   }
@@ -358,6 +372,7 @@ function AddPage() {
 
   async function onPhoto(file: File) {
     try {
+      setFormOpen(false);
       setRecognising(true);
       // 1. EXIF first, on the original file
       prefillFromMeta(file).catch(() => {});
@@ -754,47 +769,178 @@ function AddPage() {
     }
   }
 
+  // Four moments of one screen: nothing yet, reading, "is this the one?", and the full form.
+  const reading = recognising && !formOpen;
+  const reviewing = !!modelData && !recognising && !formOpen;
+  const form = !reading && !reviewing && (formOpen || !!photoPath || !!bottle.name.trim());
+  const starting = !reading && !reviewing && !form;
+
+  const from = [...new Set([bottle.appellation, bottle.region, countryName(bottle.country, t)])].filter(Boolean).join(", ");
+  const facts = [
+    { label: t("add.field.name"), text: bottle.name, guess: !!check("name") },
+    { label: t("add.field.producer"), text: bottle.producer, guess: !!check("producer") },
+    { label: t("add.field.type"), text: wineTypeLabel(bottle.wine_type), guess: !!check("wine_type") },
+    // The country follows from the area, so it is only a guess of its own when there is no area.
+    {
+      label: t("add.review.from"),
+      text: from,
+      guess: bottle.appellation || bottle.region ? !!(check("appellation") || check("region")) : !!check("country"),
+    },
+    { label: t("add.field.vintage"), text: bottle.vintage, guess: !!check("vintage") },
+    { label: t("add.field.grapes"), text: bottle.grapes.join(", "), guess: !!check("grapes") },
+    ...(tasted
+      ? [
+          { label: t("add.field.date"), text: tastedFromPhoto ? formatDate(tastedOn) : "", guess: false },
+          { label: t("add.field.place"), text: place, guess: false },
+        ]
+      : []),
+  ].filter((f) => f.text);
+
+  const statusChoice = (
+    <InkChoice
+      label={t("add.title")}
+      value={status}
+      onChange={setStatus}
+      options={[
+        { value: "tasted", label: t("add.status.tasted") },
+        { value: "interested", label: t("add.status.interested") },
+      ]}
+    />
+  );
+  const saveLabel = saving ? t("common.saving") : tasted ? t("add.save.diary") : t("add.save.wishlist");
+
   return (
-    <div className="px-5 pt-6 pb-8">
-      <div className="flex items-center justify-between mb-4">
-        <button onClick={() => navigate({ to: "/diary" })} className="p-2 -ml-2 text-muted-foreground">
-          <ArrowLeft size={22} />
-        </button>
-        <h1 className="text-2xl font-serif text-primary">{t("add.title")}</h1>
-        <span className="w-8" />
-      </div>
+    <div className="px-6 pb-8 pt-14">
+      <h1 className="hand hand-lg text-primary">{reviewing ? t("add.review.title") : t("add.title")}</h1>
 
-      {/* Tasted or just curious? */}
-      <div className="mb-5 rounded-2xl bg-card p-2 border border-border shadow-notebook">
-        <div className="grid grid-cols-2 gap-2">
-          {([
-            ["tasted", t("add.status.tasted")],
-            ["interested", t("add.status.interested")],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setStatus(value)}
-              className={cn(
-                "rounded-xl py-2.5 text-sm transition-colors",
-                status === value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
+      {starting && (
+        <>
+          <div className="mt-6">{statusChoice}</div>
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            className="mx-auto mt-7 grid h-[250px] w-[196px] -rotate-2 place-items-center border-[1.5px] border-dashed border-ink-line"
+          >
+            <img src="/ink/bottle-line.svg" alt="" className="h-[170px]" />
+            <span className="sr-only">{t("add.photo.take")}</span>
+          </button>
+          <button type="button" onClick={() => cameraRef.current?.click()} className="btn-ink mt-8 w-full">
+            {t("add.photo.take")}
+          </button>
+          <button type="button" onClick={() => libraryRef.current?.click()} className="mt-1 h-11 w-full font-medium">
+            {t("add.photo.library")}
+          </button>
+          <div className="mt-5 flex justify-between border-t border-border pt-2 text-sm text-muted-foreground">
+            <button type="button" onClick={() => void navigate({ to: "/bulk" })} className="h-11">
+              {t("add.bulk.title")}
             </button>
-          ))}
-        </div>
-      </div>
+            <button type="button" onClick={() => setFormOpen(true)} className="h-11">
+              {t("add.review.byHand")}
+            </button>
+          </div>
+        </>
+      )}
 
-      <div className="rounded-2xl bg-card p-4 shadow-notebook border border-border mb-5">
+      {reading && (
+        <div className="mt-8" aria-live="polite">
+          <div className="mx-auto w-[196px]">
+            <PastedPhoto id={photoPath ?? "new"} src={photoDisplayUrl} alt={t("add.photo.labelAlt")} eager />
+          </div>
+          <p className="hand hand-sm mt-9 text-center">{t("add.photo.reading")}</p>
+        </div>
+      )}
+
+      {reviewing && (
+        <>
+          <div className="mx-auto mt-7 w-[186px]">
+            <PastedPhoto id={photoPath ?? "new"} src={photoDisplayUrl} alt={t("add.photo.labelAlt")} eager />
+          </div>
+          <dl className="mt-7">
+            {facts.map((f, i) => (
+              <div
+                key={f.label}
+                className="write-in flex min-h-[38px] items-baseline gap-3 border-b border-border pb-1.5 pt-2"
+                style={{ "--write-delay": `${150 + i * 160}ms` } as React.CSSProperties}
+              >
+                <dt className="w-[78px] flex-none text-[13px] text-muted-foreground">{f.label}</dt>
+                <dd className="min-w-0 flex-1 break-words font-medium">{f.text}</dd>
+                {f.guess && <span className="hand hand-xs flex-none text-primary">{t("entry.book.guess")}</span>}
+              </div>
+            ))}
+          </dl>
+          {facts.some((f) => f.guess) && (
+            <p className="mt-3 text-[13px] text-muted-foreground">{t("add.review.guessNote")}</p>
+          )}
+          <div className="mt-3 space-y-3">
+            {disagreement("country") && (
+              <Conflict
+                note={disagreement("country")!.note}
+                options={[disagreement("country")!.modelValue, disagreement("country")!.referenceValue]}
+                current={bottle.country}
+                onPick={(v) => setBottle({ ...bottle, country: v })}
+              />
+            )}
+            {disagreement("wine_type") && (
+              <Conflict
+                note={disagreement("wine_type")!.note}
+                options={[disagreement("wine_type")!.modelValue, disagreement("wine_type")!.referenceValue]}
+                current={bottle.wine_type}
+                onPick={(v) => setBottle({ ...bottle, wine_type: v })}
+              />
+            )}
+          </div>
+          <button type="button" onClick={() => setFormOpen(true)} className="mt-1 h-11 font-medium underline underline-offset-4">
+            {t("add.review.change")}
+          </button>
+          <div className="mt-4">{statusChoice}</div>
+          {tasted && (
+            <div className="mt-3">
+              <p className="font-medium">{t("add.field.rating")}</p>
+              <StarRating value={rating} onChange={setRating} size={28} />
+            </div>
+          )}
+          <button type="button" onClick={() => void onSave()} disabled={saving} className="btn-ink mt-5 w-full disabled:opacity-50">
+            {saving ? t("common.saving") : tasted ? t("add.review.paste") : t("add.save.wishlist")}
+          </button>
+          <button type="button" onClick={startOver} disabled={saving} className="mt-1 h-11 w-full font-medium">
+            {t("add.review.notThis")}
+          </button>
+        </>
+      )}
+
+      {/* The file pickers stay mounted, whichever moment the screen is in. */}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ""; }}
+        />
+        <input
+          ref={libraryRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ""; }}
+        />
+
+      {form && (
+      <>
+      <div className="mt-6">{statusChoice}</div>
+      <div className="mb-8 mt-4">
         {photoDisplayUrl ? (
           <div className="relative">
             <img src={photoDisplayUrl} alt={t("add.photo.labelAlt")} className="w-full max-h-96 object-contain rounded-lg bg-parchment" />
             <button
-              onClick={() => { setPhotoDisplayUrl(null); setPhotoPath(null); }}
-              className="absolute top-2 right-2 bg-background/90 rounded-full p-1"
+              onClick={() => {
+                // What was read belongs to this photo, so it goes with it.
+                if (modelData) startOver();
+                else { setPhotoDisplayUrl(null); setPhotoPath(null); }
+                setFormOpen(true);
+              }}
+              aria-label={t("add.photo.remove")}
+              className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-background/90"
             >
               <X size={18} />
             </button>
@@ -819,22 +965,6 @@ function AddPage() {
             </Button>
           </div>
         )}
-        <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ""; }}
-        />
-        <input
-          ref={libraryRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ""; }}
-        />
-
         {/* Back label — optional, does not block saving */}
         <div className="mt-3">
           {backPhotoDisplayUrl ? (
@@ -842,11 +972,12 @@ function AddPage() {
               <img src={backPhotoDisplayUrl} alt={t("add.photo.backAlt")} className="w-full max-h-72 object-contain rounded-lg bg-parchment" />
               <button
                 onClick={() => { setBackPhotoDisplayUrl(null); setBackPhotoPath(null); }}
-                className="absolute top-2 right-2 bg-background/90 rounded-full p-1"
+                aria-label={t("add.photo.remove")}
+                className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-background/90"
               >
                 <X size={16} />
               </button>
-              <span className="absolute bottom-2 left-2 text-[10px] uppercase tracking-wide bg-background/90 rounded px-1.5 py-0.5 text-muted-foreground">
+              <span className="absolute bottom-2 left-2 bg-background/90 px-1.5 py-0.5 text-[13px]">
                 {t("add.photo.backLabel")}
               </span>
             </div>
@@ -898,39 +1029,9 @@ function AddPage() {
         )}
       </div>
 
-      {/* Got a backlog on your phone? */}
-      <button
-        onClick={() => navigate({ to: "/bulk" })}
-        className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-notebook hover:border-primary/40"
-      >
-        <Images size={20} className="text-primary shrink-0" />
-        <span className="min-w-0">
-          <span className="block text-sm font-medium">{t("add.bulk.title")}</span>
-          <span className="block text-xs text-muted-foreground">
-            {t("add.bulk.hint")}
-          </span>
-        </span>
-      </button>
-
-      {/* Handed a wine list? */}
-      <button
-        onClick={() => navigate({ to: "/menu" })}
-        className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-notebook hover:border-primary/40"
-      >
-        <ScrollText size={20} className="text-primary shrink-0" />
-        <span className="min-w-0">
-          <span className="block text-sm font-medium">{t("add.menu.title")}</span>
-          <span className="block text-xs text-muted-foreground">
-            {t("add.menu.hint")}
-          </span>
-        </span>
-      </button>
-
-
-
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-serif text-foreground">{t("add.section.bottle")}</h2>
+          <h2 className="font-semibold">{t("add.section.bottle")}</h2>
           <span className="text-xs text-muted-foreground">{t("add.section.filledCount", { count: bottleFieldsFilled, total: 9 })}</span>
         </div>
         <p className="!mt-1 text-xs text-muted-foreground">{t("add.section.requiredHint")}</p>
@@ -1032,7 +1133,7 @@ function AddPage() {
 
       {tasted ? (
         <section className="space-y-4 mt-8">
-          <h2 className="text-lg font-serif text-foreground">{t("add.section.tasting")}</h2>
+          <h2 className="font-semibold">{t("add.section.tasting")}</h2>
           <Field label={t("add.field.rating")}>
             <StarRating value={rating} onChange={setRating} size={28} />
           </Field>
@@ -1049,7 +1150,7 @@ function AddPage() {
         </section>
       ) : (
         <section className="space-y-4 mt-8">
-          <h2 className="text-lg font-serif text-foreground">{t("add.section.note")}</h2>
+          <h2 className="font-semibold">{t("add.section.note")}</h2>
           <p className="text-xs text-muted-foreground">
             {t("add.wishlistNote.hint")}
           </p>
@@ -1066,14 +1167,16 @@ function AddPage() {
         setPriceContext={setPriceContext}
       />
 
-      <Button onClick={onSave} disabled={saving} className="w-full mt-8 h-12 text-base">
-        {saving ? t("common.saving") : tasted ? t("add.save.diary") : t("add.save.wishlist")}
-      </Button>
+      <button type="button" onClick={() => void onSave()} disabled={saving} className="btn-ink mt-8 w-full disabled:opacity-50">
+        {saveLabel}
+      </button>
+      </>
+      )}
 
       <AlertDialog open={!!mergePrompt}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("add.merge.title")}</AlertDialogTitle>
+            <AlertDialogTitle className="hand hand-sm text-primary">{t("add.merge.title")}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3 text-sm">
                 <p className="text-muted-foreground">
@@ -1086,14 +1189,14 @@ function AddPage() {
                       { label: t("add.merge.thisBottle"), url: mergePrompt.newPhotoUrl },
                     ].map((p) => (
                       <div key={p.label} className="space-y-1">
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <p className="text-[13px] leading-tight text-muted-foreground">
                           {p.label}
                         </p>
                         {p.url ? (
                           <img
                             src={p.url}
                             alt={t("add.merge.labelAlt", { label: p.label })}
-                            className="w-full h-56 object-cover rounded-lg border border-border bg-parchment"
+                            className="h-56 w-full border-[6px] border-white bg-parchment object-cover shadow-pasted"
                           />
                         ) : (
                           <div className="w-full h-56 rounded-lg border border-dashed border-border bg-parchment flex items-center justify-center text-xs text-muted-foreground px-2 text-center">
@@ -1116,7 +1219,7 @@ function AddPage() {
                 )}
                 {mergePrompt && (
                   <div className="rounded-lg border border-border bg-parchment p-3 space-y-0.5">
-                    <p className="font-serif text-base text-foreground">{mergePrompt.candidate.name}</p>
+                    <p className="font-semibold text-foreground">{mergePrompt.candidate.name}</p>
                     {mergePrompt.candidate.producer && (
                       <p className="text-muted-foreground">{mergePrompt.candidate.producer}</p>
                     )}
@@ -1155,9 +1258,9 @@ export function PriceSection({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 rounded-2xl bg-card p-4 border border-border shadow-notebook space-y-3">
+    <section className="mt-8 space-y-3">
       <div>
-        <h2 className="text-lg font-serif text-foreground">{t("add.price.title")}</h2>
+        <h2 className="font-semibold">{t("add.price.title")}</h2>
         <p className="text-xs text-muted-foreground mt-0.5">{t("add.price.hint")}</p>
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -1220,7 +1323,7 @@ function Field({
             </span>
           )}
         </Label>
-        {hint && <span className="text-[10px] uppercase tracking-wide text-primary/70">{hint}</span>}
+        {hint && <span className="text-[13px] text-primary">{hint}</span>}
       </div>
       {children}
     </div>

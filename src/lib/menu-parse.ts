@@ -40,7 +40,10 @@ export type MenuParsedItem = {
   rejected: boolean;
 };
 
-const WINE_TYPES = ["red", "white", "rose", "sparkling", "dessert", "fortified"];
+const WINE_TYPES = ["red", "white", "rose", "orange", "sparkling", "dessert", "fortified"];
+
+/** White grapes made with their skins. Not the grape Orange Muscat. */
+const ORANGE_WINE = /\borange\b(?! muscat)|naranja|\bamber\b|skin[ -]?contact|brisat|ramato/;
 
 const PRICE_SIZES: MenuPriceSize[] = ["glass", "carafe", "half_bottle", "bottle", "unknown"];
 
@@ -159,7 +162,8 @@ function normaliseWineType(value: unknown): string | null {
     .trim();
   if (WINE_TYPES.includes(t)) return t;
   // Section headings across the languages these lists are printed in.
-  if (/\bros(e|at|ado|ados)\b|rosado|rosat|orange/.test(t)) return "rose";
+  if (ORANGE_WINE.test(t)) return "orange";
+  if (/\bros(e|at|ado|ados)\b|rosado|rosat/.test(t)) return "rose";
   if (/champagne|cava|espumos|burbuja|spark|cremant|prosecco|escumos/.test(t)) return "sparkling";
   if (/blanc|blanco|bianco|white|weiss/.test(t)) return "white";
   if (/tinto|negre|rouge|rosso|\bred\b|rot/.test(t)) return "red";
@@ -184,7 +188,8 @@ function headingWineType(value: unknown): string | null {
   const tests: Array<[string, RegExp]> = [
     ["white", /blanc|blanco|bianco|white|weiss/],
     ["red", /tinto|negre|rouge|rosso|\bred\b|rot/],
-    ["rose", /\bros(e|at|ado|ados)\b|rosado|rosat|orange/],
+    ["rose", /\bros(e|at|ado|ados)\b|rosado|rosat/],
+    ["orange", ORANGE_WINE],
     ["sparkling", /champagne|cava|espumos|burbuja|spark|cremant|prosecco|escumos/],
     ["dessert", /dulce|dolc|dessert|postre|moscatel|sauternes/],
     ["fortified", /jerez|sherry|oporto|\bport\b|fortified|generoso/],
@@ -367,7 +372,9 @@ export function normaliseMenuItem(it: Record<string, unknown>): MenuParsedItem {
 
 
   const confidence = toNumber(it.confidence);
-  const rawName = str(it.name);
+  // "Château X (?)" is the reader's guess at a name it could not see: never saved as read.
+  const guessed = [it.name, it.producer].some((v) => typeof v === "string" && v.includes("(?)"));
+  const rawName = str(typeof it.name === "string" ? it.name.replace("(?)", "") : null);
 
   const item: MenuParsedItem = {
     raw_text: str(it.raw_text),
@@ -393,7 +400,7 @@ export function normaliseMenuItem(it: Record<string, unknown>): MenuParsedItem {
     confidence: confidence !== null ? Math.min(1, Math.max(0, confidence)) : null,
     // The model's own truncated flag is kept, and we add our own judgement: a
     // fragment of a name is never saved as a confident wine.
-    truncated: it.truncated === true || looksTruncatedName(rawName, str(it.producer)),
+    truncated: it.truncated === true || guessed || looksTruncatedName(rawName, str(it.producer)),
     rejected: false,
   };
   item.rejected = looksNonWine(item);
@@ -405,6 +412,23 @@ export function normaliseMenuItem(it: Record<string, unknown>): MenuParsedItem {
 /** Lists that print "x1000" state their prices in thousands. Only 1 or 1000 is ever accepted. */
 export function normalisePriceMultiplier(value: unknown): 1 | 1000 {
   return value === 1000 || (typeof value === "string" && value.trim() === "1000") ? 1000 : 1;
+}
+
+/** Currencies where no wine costs under 10,000, so smaller numbers are always thousands. */
+const COUNTED_IN_THOUSANDS = new Set(["VND", "IDR"]);
+
+/**
+ * What a page's prices must be multiplied by. The reader is asked, but it can
+ * overlook a small "x1000", or have written the zeros out itself.
+ */
+export function pageMultiplier(currency: string | null, items: MenuParsedItem[], stated: unknown): 1 | 1000 {
+  const amounts = items
+    .flatMap((it) => [it.price, it.glass_price, ...it.prices.map((p) => p.amount)])
+    .filter((n): n is number => n !== null && n > 0);
+  if (!amounts.length) return 1;
+  if (Math.min(...amounts) >= 10_000) return 1;
+  if (currency && COUNTED_IN_THOUSANDS.has(currency) && Math.max(...amounts) < 10_000) return 1000;
+  return normalisePriceMultiplier(stated);
 }
 
 const scaled = (amount: number, multiplier: number) => Math.round(amount * multiplier * 100) / 100;

@@ -48,9 +48,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Images, X, Loader2, ChevronDown, ChevronRight, Trash2, Camera, Info, Link2, Unlink,
+  ArrowLeft, X, Loader2, ChevronDown, Trash2, Camera, Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
+import { InkChoice } from "@/components/PageTabs";
 import { withTimeout } from "@/lib/with-timeout";
 import { errorFields, toError } from "@/lib/to-error";
 import { captureClientError } from "@/lib/sentry-browser";
@@ -73,7 +75,7 @@ export const Route = createFileRoute("/_authenticated/bulk")({
 
 type Phase = "pick" | "uploading" | "processing" | "review" | "saving";
 
-const WINE_TYPES = ["red", "white", "rose", "sparkling", "dessert", "fortified"] as const;
+const WINE_TYPES = ["red", "white", "rose", "orange", "sparkling", "dessert", "fortified"] as const;
 
 function BulkPage() {
   const { t } = useTranslation();
@@ -558,26 +560,26 @@ function BulkPage() {
     const heading =
       phase === "uploading" ? t("bulk.progress.uploading") : phase === "processing" ? t("bulk.progress.processing") : t("bulk.progress.saving");
     return (
-      <div className="px-5 pt-10 pb-8">
-        <h1 className="text-2xl font-serif text-primary mb-2">{heading}</h1>
-        <p className="text-sm text-muted-foreground mb-5">
+      <div className="px-6 pb-8 pt-14">
+        <h1 className="hand hand-lg text-primary">{heading}</h1>
+        <p className="mb-5 mt-4 text-muted-foreground" aria-live="polite">
           {phase === "saving"
             ? t("bulk.progress.savedOf", { current: done, total })
             : phase === "uploading"
               ? t("bulk.progress.photoOf", { current: Math.min(done + 1, total), total })
               : t("bulk.progress.bottleOf", { current: Math.min(done + 1, total), total })}
         </p>
-        <div className="h-2 w-full rounded-full bg-muted overflow-hidden mb-5">
+        <div className="mb-9 h-1.5 w-full overflow-hidden bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
         </div>
         {currentThumb && (
           <img
             src={currentThumb}
             alt={t("bulk.progress.readingAlt")}
-            className="w-40 h-40 object-cover rounded-2xl shadow-notebook border border-border mx-auto"
+            className="mx-auto aspect-[4/5] w-[186px] -rotate-2 border-8 border-white object-cover shadow-pasted"
           />
         )}
-        <p className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <p className="mt-9 flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="animate-spin" size={16} /> {t("bulk.progress.stayHere")}
         </p>
       </div>
@@ -597,15 +599,12 @@ function BulkPage() {
       readAgain,
     };
     return (
-      <div className="px-5 pt-6 pb-36">
-        <div className="flex items-center justify-between mb-4">
-          <button onClick={() => navigate({ to: "/diary" })} className="p-2 -ml-2 text-muted-foreground">
-            <ArrowLeft size={22} />
-          </button>
-          <h1 className="text-2xl font-serif text-primary">{t("bulk.review.heading")}</h1>
-          <span className="w-8" />
-        </div>
-        <p className="text-sm text-muted-foreground mb-5">
+      <div className="px-6 pb-36 pt-8">
+        <button onClick={() => navigate({ to: "/diary" })} className="inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground">
+          <ArrowLeft size={16} strokeWidth={1.6} /> {t("nav.diary")}
+        </button>
+        <h1 className="hand hand-lg mt-3 text-primary">{t("bulk.review.heading")}</h1>
+        <p className="mb-6 mt-4 text-muted-foreground">
           {t("bulk.review.intro")}
         </p>
 
@@ -648,15 +647,15 @@ function BulkPage() {
           ))}
         </Section>
 
-        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           {!savable.length && (
             <p className="mb-2 text-center text-xs text-muted-foreground">
               {t("bulk.review.needName")}
             </p>
           )}
-          <Button className="w-full h-12 rounded-xl" onClick={saveAll} disabled={!savable.length}>
+          <button type="button" className="btn-ink mx-auto flex w-full max-w-md disabled:opacity-50" onClick={() => void saveAll()} disabled={!savable.length}>
             {t("bulk.review.saveButton", { count: savable.length })}
-          </Button>
+          </button>
         </div>
 
       </div>
@@ -665,26 +664,19 @@ function BulkPage() {
 
   /* pick phase */
   return (
-    <div className="px-5 pt-6 pb-8">
-      <div className="flex items-center justify-between mb-4">
-        <button onClick={() => navigate({ to: "/add" })} className="p-2 -ml-2 text-muted-foreground">
-          <ArrowLeft size={22} />
-        </button>
-        <h1 className="text-2xl font-serif text-primary">{t("bulk.pick.heading")}</h1>
-        <span className="w-8" />
-      </div>
+    <div className="px-6 pb-8 pt-8">
+      <button onClick={() => navigate({ to: "/add" })} className="inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground">
+        <ArrowLeft size={16} strokeWidth={1.6} /> {t("add.title")}
+      </button>
+      <h1 className="hand hand-lg mt-3 text-primary">{t("bulk.pick.heading")}</h1>
 
-      <div className="rounded-2xl bg-card p-4 shadow-notebook border border-border mb-5">
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="outline" className="h-24 flex-col gap-2" onClick={() => cameraRef.current?.click()}>
-            <Camera size={22} />
-            <span className="text-sm">{t("bulk.pick.take")}</span>
-          </Button>
-          <Button variant="outline" className="h-24 flex-col gap-2" onClick={() => libraryRef.current?.click()}>
-            <Images size={22} />
-            <span className="text-sm">{t("bulk.pick.library")}</span>
-          </Button>
-        </div>
+      <div className="mb-6 mt-5">
+        <button type="button" className={cn("w-full", items.length ? "h-11 font-medium" : "btn-ink")} onClick={() => libraryRef.current?.click()}>
+          {t("bulk.pick.library")}
+        </button>
+        <button type="button" className="mt-1 h-11 w-full font-medium" onClick={() => cameraRef.current?.click()}>
+          {t("bulk.pick.take")}
+        </button>
         <input
           ref={cameraRef}
           type="file"
@@ -701,27 +693,29 @@ function BulkPage() {
           className="hidden"
           onChange={(e) => { if (e.target.files?.length) onPick(e.target.files); e.target.value = ""; }}
         />
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-4 text-sm text-muted-foreground">
           {t("bulk.pick.pairHint")}
         </p>
 
         {items.length > 0 && (
           <>
-            <p className="mt-4 mb-2 text-sm text-muted-foreground">
+            <p className="mb-3 mt-7 font-medium">
               {t("bulk.pick.chosen", { count: items.length })}
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-3">
               {items.map((i) => (
                 <div key={i.id} className="relative aspect-square">
                   {i.thumbUrl && (
-                    <img src={i.thumbUrl} alt={t("bulk.pick.chosenLabelAlt")} className="h-full w-full rounded-lg object-cover" />
+                    <img src={i.thumbUrl} alt={t("bulk.pick.chosenLabelAlt")} className="h-full w-full border-4 border-white object-cover shadow-pasted" />
                   )}
                   <button
                     onClick={() => removePicked(i.id)}
                     aria-label={t("bulk.pick.removePhoto")}
-                    className="absolute top-1 right-1 rounded-full bg-background/90 p-1"
+                    className="absolute -right-2 -top-2 grid h-11 w-11 place-items-center"
                   >
-                    <X size={14} />
+                    <span className="grid h-7 w-7 place-items-center rounded-full bg-background shadow-pasted">
+                      <X size={14} />
+                    </span>
                   </button>
                 </div>
               ))}
@@ -730,20 +724,19 @@ function BulkPage() {
         )}
       </div>
 
-      <Button
-        className="w-full h-12 rounded-xl"
-        disabled={!items.length}
-        onClick={() => setConfirmOpen(true)}
-      >
-        {t("bulk.pick.readButton", { count: items.length || 0 })}
-      </Button>
+      {items.length > 0 && (
+        <button type="button" className="btn-ink w-full" onClick={() => setConfirmOpen(true)}>
+          {t("bulk.pick.readButton", { count: items.length })}
+        </button>
+      )}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("bulk.confirm.title")}</AlertDialogTitle>
+            <AlertDialogTitle className="hand hand-sm text-primary">{t("bulk.confirm.title")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("bulk.confirm.description", { count: items.length })}
+              {items.length > LABELS_A_DAY && ` ${t("bulk.confirm.overLimit", { limit: LABELS_A_DAY })}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -756,6 +749,9 @@ function BulkPage() {
   );
 }
 
+/** The daily limit for one person, set in the database function consume_ai_quota. */
+const LABELS_A_DAY = 30;
+
 function Section({
   title, count, open, onToggle, children,
 }: {
@@ -764,15 +760,18 @@ function Section({
   if (!count) return null;
   return (
     <div className="mb-5">
-      <button
-        onClick={onToggle}
-        className="flex w-full items-center gap-2 py-2 text-left font-serif text-lg text-foreground"
-      >
-        {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-        {title}
-        <span className="text-sm font-sans text-muted-foreground">({count})</span>
-      </button>
-      {open && <div className="space-y-3">{children}</div>}
+      <h2>
+        <button
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-h-12 w-full items-center gap-3 border-b border-foreground text-left font-semibold"
+        >
+          <span className="flex-1">{title}</span>
+          <span className="text-sm font-normal text-muted-foreground">{count}</span>
+          <ChevronDown size={16} strokeWidth={1.6} aria-hidden className={cn("transition-transform", open && "rotate-180")} />
+        </button>
+      </h2>
+      {open && children}
     </div>
   );
 }
@@ -827,16 +826,16 @@ function Row({
   const looseBacks = items.filter((i) => !i.discarded && isLooseBack(i) && i.id !== item.id);
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-3 shadow-notebook">
+    <div className="border-b border-border py-4">
       <div className="flex gap-3">
         <div className="relative flex shrink-0 gap-1">
-          <span className="absolute left-1 top-1 z-10 rounded bg-background/85 px-1 text-[10px] font-medium leading-4 text-foreground shadow-sm">
+          <span className="absolute left-1 top-1 z-10 bg-background px-1 text-[11px] font-medium leading-4 text-foreground">
             #{mySeq}
           </span>
           {item.thumbUrl ? (
-            <img src={item.thumbUrl} alt={t("bulk.row.labelAlt")} className="h-16 w-16 rounded-lg object-cover" />
+            <img src={item.thumbUrl} alt={t("bulk.row.labelAlt")} className="h-[78px] w-[60px] object-cover shadow-pasted" />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <div className="flex h-[78px] w-[60px] items-center justify-center bg-muted text-muted-foreground">
               <Camera size={18} />
             </div>
           )}
@@ -844,32 +843,32 @@ function Row({
             <img
               src={item.backThumbUrl}
               alt={t("bulk.row.backLabelAlt")}
-              className="h-16 w-16 rounded-lg object-cover opacity-90"
+              className="h-[78px] w-[60px] object-cover shadow-pasted"
             />
           )}
         </div>
         <button onClick={onExpand} className="min-w-0 flex-1 text-left">
-          <p className="truncate font-medium">
+          <p className="break-words font-semibold leading-tight">
             {looseBack ? t("bulk.row.backLabelTitle") : f.name || t("bulk.row.unreadName")}
           </p>
-          <p className="truncate text-sm text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {looseBack
               ? item.sideReason ?? t("bulk.row.defaultSideReason")
-              : [f.producer, f.vintage].filter(Boolean).join(" · ") || "—"}
+              : [f.producer, f.vintage].filter(Boolean).join(", ")}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             {looseBack
               ? t("bulk.row.looseBackHint")
               : item.status === "failed"
                 ? item.error ?? t("bulk.row.failedFallback")
                 : t("bulk.row.confidence", { value: Math.round((item.confidence ?? 0) * 100) })}
-            {!looseBack && item.dateFromPhoto && ` · ${item.tastedOn} ${t("bulk.row.fromPhoto")}`}
+            {!looseBack && item.dateFromPhoto && `, ${formatDate(item.tastedOn)} ${t("bulk.row.fromPhoto")}`}
           </p>
         </button>
         <button
           onClick={() => patchItem(item.id, { discarded: true })}
           aria-label={t("bulk.row.discard")}
-          className="self-start p-1 text-muted-foreground hover:text-destructive"
+          className="-mr-3 -mt-2 grid h-11 w-11 flex-none place-items-center self-start text-muted-foreground hover:text-destructive"
         >
           <Trash2 size={16} />
         </button>
@@ -899,18 +898,18 @@ function Row({
 
       {/* pairing */}
       {item.pairedBackId && !looseBack && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-muted/60 p-3 text-sm">
+        <div className="mt-3 flex items-center justify-between gap-2 bg-muted/50 p-3 text-sm">
           <span className="flex items-center gap-1.5">
-            <Link2 size={14} /> {t("bulk.row.pairedLabel")}
+            {t("bulk.row.pairedLabel")}
           </span>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => unpairRow(item.id)}>
-            <Unlink size={13} /> {t("bulk.row.separate")}
+            {t("bulk.row.separate")}
           </Button>
         </div>
       )}
 
       {!item.pairedBackId && !looseBack && looseBacks.length > 0 && (
-        <div className="mt-3 rounded-xl bg-muted/60 p-3 text-sm">
+        <div className="mt-3 bg-muted/50 p-3 text-sm">
           <p className="mb-2">{t("bulk.row.pairPrompt")}</p>
           <Select value="" onValueChange={(v) => pairRows(item.id, v)}>
             <SelectTrigger><SelectValue placeholder={t("bulk.row.pairPlaceholder")} /></SelectTrigger>
@@ -918,7 +917,7 @@ function Row({
               {looseBacks.map((b, k) => (
                 <SelectItem key={b.id} value={b.id}>
                   {t("bulk.row.backLabelOption", { count: k + 1 })}
-                  {b.takenAtMs ? ` · ${new Date(b.takenAtMs).toLocaleTimeString()}` : ""}
+                  {b.takenAtMs ? `, ${new Date(b.takenAtMs).toLocaleTimeString()}` : ""}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -927,7 +926,7 @@ function Row({
       )}
 
       {looseBack && (
-        <div className="mt-3 space-y-2 rounded-xl bg-muted/60 p-3 text-sm">
+        <div className="mt-3 space-y-2 bg-muted/50 p-3 text-sm">
           <p>{t("bulk.row.looseBackPrompt")}</p>
           <Select value="" onValueChange={(v) => pairRows(v, item.id)}>
             <SelectTrigger><SelectValue placeholder={t("bulk.row.choosePlaceholder")} /></SelectTrigger>
@@ -953,10 +952,10 @@ function Row({
       )}
 
       {ambiguousCandidate && (
-        <div className="mt-3 rounded-xl bg-muted/60 p-3 text-sm">
+        <div className="mt-3 bg-muted/50 p-3 text-sm">
           <p className="mb-2">
             {t("bulk.row.maybeSame")} <span className="font-medium">{ambiguousCandidate.name}</span>
-            {ambiguousCandidate.producer ? ` — ${ambiguousCandidate.producer}` : ""}
+            {ambiguousCandidate.producer ? `, ${ambiguousCandidate.producer}` : ""}
             {ambiguousCandidate.region ? `, ${ambiguousCandidate.region}` : ""}
           </p>
           {(item.candidatePhotoUrl || item.thumbUrl) && (
@@ -966,12 +965,12 @@ function Row({
                 { label: t("bulk.row.thisBottle"), url: item.thumbUrl },
               ].map((p) => (
                 <div key={p.label} className="space-y-1">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{p.label}</p>
+                  <p className="text-[13px] text-muted-foreground">{p.label}</p>
                   {p.url ? (
                     <img
                       src={p.url}
                       alt={t("bulk.row.labelPhotoAlt", { label: p.label })}
-                      className="h-44 w-full rounded-lg border border-border object-cover"
+                      className="h-44 w-full border-4 border-white object-cover shadow-pasted"
                     />
                   ) : (
                     <div className="flex h-44 w-full items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
@@ -983,7 +982,7 @@ function Row({
             </div>
           )}
           {item.visual?.reason && (
-            <p className="mb-2 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs">
+            <p className="mb-2 text-sm">
               {item.visual.reason}
             </p>
           )}
@@ -1007,7 +1006,7 @@ function Row({
       )}
 
       {dupOf && (item.dupOfScore ?? 0) < 0.85 && (
-        <div className="mt-3 rounded-xl bg-muted/60 p-3 text-sm">
+        <div className="mt-3 bg-muted/50 p-3 text-sm">
           <p className="mb-2">{t("bulk.row.maybeDupNumbered", { n: dupSeq })}</p>
           <div className="mb-2 grid grid-cols-2 gap-2">
             {[
@@ -1015,12 +1014,12 @@ function Row({
               { label: t("bulk.row.thisPhoto"), url: item.thumbUrl },
             ].map((p) => (
               <div key={p.label} className="space-y-1">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{p.label}</p>
+                <p className="text-[13px] text-muted-foreground">{p.label}</p>
                 {p.url ? (
                   <img
                     src={p.url}
                     alt={t("bulk.row.labelPhotoAlt", { label: p.label })}
-                    className="h-44 w-full rounded-lg border border-border object-cover"
+                    className="h-44 w-full border-4 border-white object-cover shadow-pasted"
                   />
                 ) : (
                   <div className="flex h-44 w-full items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
@@ -1031,10 +1030,10 @@ function Row({
             ))}
           </div>
           <p className="mb-2 truncate text-xs text-muted-foreground">
-            {[dupOf.fields.name || t("bulk.row.unnamed"), dupOf.fields.producer, dupOf.fields.vintage].filter(Boolean).join(" · ")}
+            {[dupOf.fields.name || t("bulk.row.unnamed"), dupOf.fields.producer, dupOf.fields.vintage].filter(Boolean).join(", ")}
           </p>
           {dupReason && (
-            <p className="mb-2 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs">{dupReason}</p>
+            <p className="mb-2 text-sm">{dupReason}</p>
           )}
           <div className="flex gap-2">
             <Button
@@ -1086,27 +1085,20 @@ function Row({
               <span className="text-xs text-muted-foreground">{t("bulk.row.notTriedYet")}</span>
             )}
           </div>
-          <div className="flex rounded-xl bg-muted/50 p-1">
-            {(["tasted", "interested"] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => patchItem(item.id, { entryStatus: s })}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs transition-colors",
-                  item.entryStatus === s
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {s === "tasted" ? t("bulk.row.tasted") : t("bulk.row.wantToTry")}
-              </button>
-            ))}
-          </div>
+          <InkChoice
+            label={f.name || t("bulk.row.unnamed")}
+            value={item.entryStatus}
+            onChange={(s) => patchItem(item.id, { entryStatus: s })}
+            options={[
+              { value: "tasted", label: t("bulk.row.tasted") },
+              { value: "interested", label: t("bulk.row.wantToTry") },
+            ]}
+          />
         </div>
       )}
 
       {expanded && !looseBack && (
-        <div className="mt-3 space-y-3 border-t border-border pt-3">
+        <div className="mt-4 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("bulk.fields.name")} value={f.name} onChange={(v) => patchFields(item.id, { name: v })} />
             <Field label={t("bulk.fields.producer")} value={f.producer} onChange={(v) => patchFields(item.id, { producer: v })} />
@@ -1131,7 +1123,7 @@ function Row({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">
-                {t("bulk.fields.date")} {item.dateFromPhoto && <span className="text-primary">· {t("bulk.row.fromPhoto")}</span>}
+                {t("bulk.fields.date")} {item.dateFromPhoto && <span className="text-primary">{t("bulk.row.fromPhoto")}</span>}
               </Label>
               <Input
                 type="date"
@@ -1142,7 +1134,7 @@ function Row({
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">
-                {t("bulk.fields.place")} {item.placeFromPhoto && <span className="text-primary">· {t("bulk.row.fromPhoto")}</span>}
+                {t("bulk.fields.place")} {item.placeFromPhoto && <span className="text-primary">{t("bulk.row.fromPhoto")}</span>}
               </Label>
               <Input
                 className="mt-1"

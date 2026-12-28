@@ -7,6 +7,7 @@ import {
   applyPriceMultiplier,
   normaliseMenuItem,
   normaliseCurrency,
+  pageMultiplier,
   type MenuParsedItem,
 } from "./menu-parse";
 import { consumeAiQuota, QUOTA_ERROR_TEXT } from "./ai-quota.server";
@@ -77,6 +78,8 @@ export const readMenuPage = createServerFn({ method: "POST" })
         body: JSON.stringify({
           model: "claude-sonnet-5",
           max_tokens: 16000,
+          // On by default, it took up to half of the reply and pushed long pages past the time limit.
+          thinking: { type: "disabled" },
           messages: [
             {
               role: "user",
@@ -118,14 +121,15 @@ export const readMenuPage = createServerFn({ method: "POST" })
         };
       }
 
+      const currency = normaliseCurrency(parsed.currency);
+      const lines = parsed.items.map(normaliseMenuItem);
+      const multiplier = pageMultiplier(currency, lines, parsed.price_multiplier);
       return {
         ok: true,
         restaurant_name: parsed.restaurant_name,
-        currency: normaliseCurrency(parsed.currency),
+        currency,
         // "x1000" lists: applied once, here, to every amount. raw_text stays as printed.
-        items: parsed.items.map((it) =>
-          applyPriceMultiplier(normaliseMenuItem(it), parsed.price_multiplier),
-        ),
+        items: lines.map((line) => applyPriceMultiplier(line, multiplier)),
         skipped_count: parsed.skipped_count,
         skipped_categories: parsed.skipped_categories,
         salvaged: parsed.truncated || stopReason === "max_tokens",

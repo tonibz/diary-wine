@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { countryName } from "@/lib/country-name";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Bookmark, Wine, Sparkles, GlassWater, ScanLine, Trash2 } from "lucide-react";
+import { ChevronDown, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StarRating } from "@/components/StarRating";
+import { Loop } from "@/components/Ink";
+import { InkChoice } from "@/components/PageTabs";
+import { foldSearch } from "@/lib/diary-entries";
 import { cn } from "@/lib/utils";
 import {
   deleteMenuItem,
@@ -36,7 +39,28 @@ import { CURRENCY_OPTIONS, currencyForCountry } from "@/lib/currency";
 
 
 const MIN_RECOMMEND_SCORE = 0.15;
-const MAX_RECOMMENDATIONS = 5;
+/** Scores run from 0 to 1 for ratings from 1 to 5, so this is 0.3 of a glass. */
+const NEARLY_AS_GOOD = 0.075;
+const ALCOHOL_FREE = /\b(non|low|no|zero|sin|bajo en)[\s-]+alcohol|alcohol[\s-]+free|dealcoholi/i;
+const MAX_RECOMMENDATIONS = 3;
+/** Beyond this many wines the matches come first, with a choice of colour and price. */
+const SHORT_LIST = 8;
+/** Beyond this many nobody reads the list top to bottom: it is folded, with a search. */
+const LONG_LIST = 30;
+
+/** Two round price limits that suit this list: about its cheapest quarter and its cheapest half. */
+function priceLimits(prices: number[]): number[] {
+  if (prices.length < 8) return [];
+  const sorted = [...prices].sort((a, b) => a - b);
+  const round = (n: number) => {
+    const step = n < 100 ? 5 : n < 300 ? 10 : n < 1000 ? 50 : 100;
+    return Math.ceil(n / step) * step;
+  };
+  const limits = [0.25, 0.5].map((q) => round(sorted[Math.floor(q * sorted.length)]));
+  // Two limits a few coins apart are one choice.
+  if (limits[1] < limits[0] * 1.15) limits.shift();
+  return limits.filter((n) => n < sorted[sorted.length - 1]);
+}
 
 export function MenuResults({
   items,
@@ -46,6 +70,7 @@ export function MenuResults({
   scanCurrency = null,
   country = null,
   countryCode = null,
+  footer,
 }: {
   items: MenuItemRow[];
   restaurantName: string | null;
@@ -54,6 +79,7 @@ export function MenuResults({
   scanCurrency?: string | null;
   country?: string | null;
   countryCode?: string | null;
+  footer?: ReactNode;
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -65,7 +91,13 @@ export function MenuResults({
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, "wishlist" | "tasted">>({});
-  const [showOther, setShowOther] = useState(false);
+  // The wine whose details are open: null until one is chosen, "" once closed.
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Not offered on short lists.
+  const [colour, setColour] = useState("all");
+  const [limit, setLimit] = useState("any");
+  const [query, setQuery] = useState("");
+  const [unfolded, setUnfolded] = useState<string[]>([]);
   // Lines the photo cut off: fixed here, or discarded, before they count as wines.
   const [fixes, setFixes] = useState<Record<string, { name: string; producer: string }>>({});
   const [discarded, setDiscarded] = useState<string[]>([]);
@@ -206,22 +238,81 @@ export function MenuResults({
     [readable],
   );
 
-  const groups = useMemo(() => {
-    const all = scored ?? baseScored;
-    const had = all.filter((s) => s.diary);
-    const rest = all.filter((s) => !s.diary);
-    if (!enoughData) {
-      // Menu order, no weak suggestions.
-      return { had, recommended: [] as ScoredItem[], other: rest };
-    }
-    const ranked = [...rest].sort((a, b) => b.score - a.score);
-    const recommended = ranked
-      .filter((s) => s.reason && s.score >= MIN_RECOMMEND_SCORE)
-      .slice(0, MAX_RECOMMENDATIONS);
-    const chosen = new Set(recommended.map((s) => s.item.id));
-    return { had, recommended, other: ranked.filter((s) => !chosen.has(s.item.id)) };
-  }, [scored, baseScored, enoughData]);
+  const list = scored ?? baseScored;
 
+  const guided = list.length > SHORT_LIST;
+  const long = list.length > LONG_LIST;
+  const colours = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const s of list) if (s.wine_type) count.set(s.wine_type, (count.get(s.wine_type) ?? 0) + 1);
+    return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([type]) => type);
+  }, [list]);
+  const limits = useMemo(
+    () => priceLimits(list.flatMap((s) => (s.item.price != null ? [Number(s.item.price)] : []))),
+    [list],
+  );
+
+  /** The wines that fit the colour and price asked for: everything, on a short list. */
+  const fitting = useMemo(
+    () =>
+      guided
+        ? list.filter(
+            (s) =>
+              (colour === "all" || s.wine_type === colour) &&
+              (limit === "any" || (s.item.price != null && Number(s.item.price) <= Number(limit))),
+          )
+        : list,
+    [list, guided, colour, limit],
+  );
+
+  /** Up to three wines to suggest, best first. None while the diary says too little. */
+  const picks = useMemo(
+    () =>
+      enoughData && scored
+        ? fitting
+            .filter((s) => !s.diary && s.reason && s.score >= MIN_RECOMMEND_SCORE)
+            .filter(({ item }) => !ALCOHOL_FREE.test(`${item.section_heading} ${item.page_heading} ${item.raw_text}`))
+            // Between equals, the cheaper one.
+            .sort((a, b) => b.score - a.score || Number(a.item.price ?? 1e6) - Number(b.item.price ?? 1e6))
+            // Three of the same kind is one idea: others nearly as good go first.
+            .map((s, i, all) => ({
+              s,
+              later: all[0].score - s.score > NEARLY_AS_GOOD || all.findIndex((o) => o.reason === s.reason) < i,
+            }))
+            .sort((a, b) => Number(a.later) - Number(b.later))
+            .map(({ s }) => s)
+            // Marking half of a short list would say nothing.
+            .slice(0, guided ? MAX_RECOMMENDATIONS : Math.ceil(fitting.length / 4))
+        : [],
+    [scored, fitting, guided, enoughData],
+  );
+
+  const words = long ? foldSearch(query).trim().split(/\s+/).filter(Boolean) : [];
+  const listed = words.length
+    ? fitting.filter((s) => {
+        const { parsed_name, parsed_producer, parsed_vintage, raw_text, section_heading } = s.item;
+        const text = foldSearch([parsed_name, parsed_producer, parsed_vintage, raw_text, section_heading, ...s.grapes].join(" "));
+        return words.every((w) => text.includes(w));
+      })
+    : fitting;
+
+  /** The list as printed: its own headings, in its own order. */
+  const sections: Array<{ key: string; title: string; items: ScoredItem[] }> = [];
+  for (const s of listed) {
+    const title = s.item.section_heading?.trim() || wineTypeLabel(s.wine_type);
+    const current = sections[sections.length - 1];
+    if (current && current.title === title) current.items.push(s);
+    else sections.push({ key: s.item.id, title, items: [s] });
+  }
+
+  const open = openId === "" ? null : (list.find((s) => s.item.id === openId) ?? (guided ? null : picks[0]) ?? null);
+
+  function showPick(index: number) {
+    const id = picks[index].item.id;
+    setOpenId(id);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`line-${id}`)?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  }
 
   async function onFix(item: MenuItemRow) {
     const draft = drafts[item.id] ?? {
@@ -315,281 +406,246 @@ export function MenuResults({
   // No render gate: the stored wines and prices show whether or not scoring,
   // matching, appellation lookups or inference checks ever finish.
   const scoring = scored == null;
-  const listAlwaysOpen = groups.recommended.length === 0;
-  const otherOpen = listAlwaysOpen || showOther;
+  const nameOf = (item: MenuItemRow) => item.parsed_name ?? item.raw_text ?? t("menu.results.unnamedWine");
 
-
-  const price = (item: MenuItemRow) =>
-    (item.price != null || item.glass_price != null) && (
-      <div className="text-right flex-shrink-0">
+  /** What the price buys is only printed on a line when the page as a whole doesn't say it. */
+  const price = (item: MenuItemRow, always = false) => {
+    if (item.price == null && item.glass_price == null) return null;
+    const serving = always || item.serving_basis !== scanBasis ? servingLabel(item.serving_basis) : "";
+    return (
+      <span className="flex-none text-right">
         {item.price != null && (
-          <p className="text-sm font-medium text-foreground">
+          <span className="block">
             {formatMoney(item.price, currencyOf(item))}
-            {/* No serving established: show the price alone rather than a dangling slash. */}
-            {servingLabel(item.serving_basis) && (
-              <span className="text-[11px] font-normal text-muted-foreground">
-                {" "}
-                / {servingLabel(item.serving_basis)}
-              </span>
-            )}
-          </p>
+            {serving && <span className="block text-[13px] font-normal text-muted-foreground">{serving}</span>}
+          </span>
         )}
         {item.glass_price != null && (
-          <p
-            className={cn(
-              "flex items-center gap-1 justify-end text-muted-foreground",
-              item.price == null ? "text-sm font-medium text-foreground" : "text-[11px]",
-            )}
-          >
-            <GlassWater size={11} /> {formatMoney(item.glass_price, currencyOf(item))}{" "}
-            {t("menu.results.perGlass")}
-          </p>
+          <span className={cn("block", item.price != null && "text-[13px] font-normal text-muted-foreground")}>
+            {formatMoney(item.glass_price, currencyOf(item))} {t("menu.results.perGlass")}
+          </span>
         )}
-      </div>
+      </span>
     );
+  };
 
-
-
-  const row = (s: ScoredItem, tone: "had" | "recommended" | "other") => (
-    <li
-      key={s.item.id}
-      className={cn(
-        "rounded-2xl border p-4 bg-card shadow-notebook",
-        tone === "recommended"
-          ? "border-primary"
-          : tone === "had"
-            ? "border-primary/40"
-            : "border-border",
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-serif text-lg leading-tight text-foreground">
-            {s.item.parsed_name ?? s.item.raw_text ?? t("menu.results.unnamedWine")}
-            {s.item.parsed_vintage && (
-              <span className="text-sm font-sans text-muted-foreground">
-                {" "}
-                · {s.item.parsed_vintage}
+  /** `spot` keeps the ids apart when a pick shows both on top and in the list below. */
+  const line = (s: ScoredItem, spot: "line" | "full" = "line") => {
+    const { item } = s;
+    const rank = picks.findIndex((p) => p.item.id === item.id);
+    const picked = rank >= 0;
+    return (
+      <li key={item.id} id={`${spot}-${item.id}`} className="scroll-mt-24">
+        <button
+          type="button"
+          onClick={() => setOpenId(open?.item.id === item.id ? "" : item.id)}
+          aria-expanded={open?.item.id === item.id}
+          className={cn("flex min-h-11 w-full items-baseline gap-3.5 py-2 text-left", rank === 0 && "py-4", picked && "font-semibold")}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="relative inline-block max-w-full break-words">
+              {nameOf(item)}
+              {item.parsed_vintage && <span className="font-normal text-muted-foreground"> {item.parsed_vintage}</span>}
+              {rank === 0 && <Loop className="-left-3.5 -top-2 h-[calc(100%+18px)] w-[calc(100%+30px)]" />}
+              {rank > 0 && (
+                <img src="/ink/under.svg" alt="" className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+8px)] max-w-none" />
+              )}
+              {picked && <span className="sr-only">{t(rank === 0 ? "menu.results.firstPick" : "menu.results.otherPick")}</span>}
+            </span>
+            {item.parsed_producer && (
+              <span className={cn("block text-[13px] font-normal text-muted-foreground", picked && "mt-2.5")}>{item.parsed_producer}</span>
+            )}
+            {s.diary && (
+              <span className="mt-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+                {t("menu.results.youveHadThis")}
+                <StarRating value={s.diary.rating ?? 0} size={13} />
               </span>
             )}
-          </h3>
-          {s.item.parsed_producer && (
-            <p className="text-sm text-muted-foreground">{s.item.parsed_producer}</p>
-          )}
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-            {s.wine_type && <span className="capitalize">{wineTypeLabel(s.wine_type)}</span>}
-            {s.item.section_heading && <span>· {s.item.section_heading}</span>}
-            {s.grapes.length ? <span>· {s.grapes.join(", ")}</span> : null}
-            {Object.entries(s.item.attributes ?? {})
-              .filter(([, v]) => v === true)
-              .map(([k]) => (
-                <span key={k} className="capitalize text-primary/80">
-                  · {t(`menu.results.attribute.${k}`, { defaultValue: k })}
-                </span>
-              ))}
-            {s.item.truncated && (
-              <span className="text-destructive">· {t("menu.results.textCutOff")}</span>
-            )}
-          </p>
-          {s.filled && (
-            <p className="mt-1 text-[11px] italic text-muted-foreground">
-              {t("menu.results.filledFromAppellation", {
-                fields: s.filled.grapes && s.filled.wine_type
-                  ? t("menu.results.filledGrapesAndColour")
-                  : s.filled.grapes
-                    ? t("menu.results.filledGrapes")
-                    : t("menu.results.filledColour"),
-                appellation: s.filled.appellation,
-              })}
-            </p>
-          )}
-        </div>
-        {price(s.item)}
-      </div>
-
-      {s.diary && (
-        <div className="mt-3 rounded-xl bg-parchment/70 p-3">
-          <div className="flex items-center gap-2">
-            <StarRating value={s.diary.rating ?? 0} size={14} />
-            <span className="text-xs text-muted-foreground">
-              {formatDate(s.diary.tasted_on)}
-            </span>
-          </div>
-          {s.diary.notes && (
-            <p className="mt-2 text-sm text-foreground/90 italic font-serif">“{s.diary.notes}”</p>
-          )}
-        </div>
-      )}
-
-      {tone === "recommended" && s.reason && (
-        <p className="mt-2 text-sm text-primary/90 flex gap-1.5">
-          <Sparkles size={14} className="mt-0.5 flex-shrink-0" />
-          <span>{s.reason}</span>
-        </p>
-      )}
-
-      <div className="mt-3 flex gap-2">
-        {done[s.item.id] ? (
-          <p className="text-xs text-muted-foreground py-2">
-            {done[s.item.id] === "wishlist" ? t("menu.results.onWishlist") : t("menu.results.logged")}
-          </p>
-        ) : (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy === s.item.id}
-              onClick={() => onWishlist(s)}
-            >
-              <Bookmark size={14} /> {t("menu.results.addToWishlist")}
-            </Button>
-            <Button size="sm" disabled={busy === s.item.id} onClick={() => onOrdered(s)}>
-              <Wine size={14} /> {t("menu.results.iOrderedThis")}
-            </Button>
-          </>
-        )}
-      </div>
-    </li>
-  );
+          </span>
+          {price(item)}
+        </button>
+      </li>
+    );
+  };
 
   return (
-    <div className="space-y-8">
-      {scanBasis && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-parchment/60 px-4 py-3">
-          <p className="text-sm text-foreground flex items-center gap-1.5">
-            <GlassWater size={14} className="text-muted-foreground" />
-            {scanBasis === "glass" ? t("menu.results.readAsGlass") : t("menu.results.readAsBottle")}
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={servingBusy}
-            onClick={() => onSwitchServing(scanBasis === "glass" ? "bottle" : "glass")}
-          >
-            {scanBasis === "glass" ? t("menu.results.theseAreBottles") : t("menu.results.theseAreGlasses")}
-          </Button>
+    <div>
+      {items.length > 0 && (
+        <div className="text-[13px] text-muted-foreground">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <span className="flex items-center gap-1.5">
+              <label htmlFor="scan-currency">
+                {!shownCurrency
+                  ? t("menu.results.currencyUnknown")
+                  : t("menu.results.currencyLabel", { context: scanBasis ?? undefined })}
+              </label>
+              <select
+                id="scan-currency"
+                value={shownCurrency ?? ""}
+                disabled={currencyBusy}
+                onChange={(e) => e.target.value && void onChangeCurrency(e.target.value)}
+                className="h-11 bg-background text-base text-foreground"
+              >
+                {!shownCurrency && <option value="">?</option>}
+                {[...new Set([...(shownCurrency ? [shownCurrency] : []), ...CURRENCY_OPTIONS])].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </span>
+            {scanBasis && (
+              <button
+                type="button"
+                disabled={servingBusy}
+                onClick={() => void onSwitchServing(scanBasis === "glass" ? "bottle" : "glass")}
+                className="h-11 flex-none font-medium text-foreground underline underline-offset-4 disabled:opacity-50"
+              >
+                {scanBasis === "glass" ? t("menu.results.theseAreBottles") : t("menu.results.theseAreGlasses")}
+              </button>
+            )}
+          </div>
+          {!chosenCurrency && !readCurrency && derivedCurrency && country && (
+            <p>{t("menu.results.currencyFromCountry", { country: countryName(country, t) })}</p>
+          )}
         </div>
       )}
 
-      <div className="rounded-2xl border border-border bg-parchment/60 px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="scan-currency" className="text-sm text-foreground">
-            {shownCurrency ? t("menu.results.currencyLabel") : t("menu.results.currencyUnknown")}
-          </label>
-          <select
-            id="scan-currency"
-            value={shownCurrency ?? ""}
-            disabled={currencyBusy}
-            onChange={(e) => e.target.value && void onChangeCurrency(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
-          >
-            {!shownCurrency && <option value="">—</option>}
-            {[...new Set([...(shownCurrency ? [shownCurrency] : []), ...CURRENCY_OPTIONS])].map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-        {!chosenCurrency && !readCurrency && derivedCurrency && country && (
-          <p className="text-xs text-muted-foreground mt-1">
-            {t("menu.results.currencyFromCountry", { country: countryName(country, t) })}
-          </p>
+      <div aria-live="polite">
+        {scoring && items.length > 0 && <p className="hand hand-xs mt-4">{t("menu.results.workingOut")}</p>}
+        {failed && (
+          <div className="mt-4 flex items-center gap-3 text-sm">
+            <span>{failedMsg ?? t("menu.results.couldntScore")}</span>
+            <Button size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+              {t("menu.results.retry")}
+            </Button>
+          </div>
+        )}
+        {!scoring && !failed && !enoughData && (
+          <div className="mt-5">
+            <p className="hand hand-sm">{t("menu.results.notEnoughTitle")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("menu.results.notEnoughHint")}</p>
+          </div>
+        )}
+        {!scoring && !failed && enoughData && picks.length === 0 && fitting.length > 0 && (
+          <p className="hand hand-xs mt-4">{t("menu.results.noPicks")}</p>
         )}
       </div>
 
-      {scoring && (
-        <p className="text-xs text-muted-foreground">{t("menu.results.workingOut")}</p>
-      )}
-
-      {failed && (
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>{failedMsg ?? t("menu.results.couldntScore")}</span>
-          <Button size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
-            {t("menu.results.retry")}
-          </Button>
-        </div>
-      )}
-
-
-      {!failed && ratedCount != null && !enoughData && (
-        <section className="rounded-2xl border border-border bg-parchment/60 p-4">
-          <h2 className="font-serif text-xl text-foreground">{t("menu.results.notEnoughTitle")}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("menu.results.notEnoughHint")}</p>
-        </section>
-      )}
-
-      {groups.recommended.length > 0 && (
-        <section>
-          <h2 className="font-serif text-2xl text-primary mb-1">{t("menu.results.youWouldLikeThese")}</h2>
-          <p className="text-sm text-muted-foreground mb-3">
-            {t("menu.results.basedOnRated", { count: ratedCount ?? 0 })}
-          </p>
-          <ul className="space-y-3">{groups.recommended.map((s) => row(s, "recommended"))}</ul>
-        </section>
-      )}
-
-      {groups.had.length > 0 && (
-        <section>
-          <h2 className="font-serif text-2xl text-foreground mb-1">{t("menu.results.youveHadThis")}</h2>
-          <p className="text-sm text-muted-foreground mb-3">
-            {t("menu.results.alreadyInDiary", { count: groups.had.length })}
-          </p>
-          <ul className="space-y-3">{groups.had.map((s) => row(s, "had"))}</ul>
-        </section>
-      )}
-
-      {groups.other.length > 0 && (
-        <section>
-          <button
-            type="button"
-            disabled={listAlwaysOpen}
-            onClick={() => setShowOther((v) => !v)}
-            className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-notebook disabled:cursor-default"
-          >
-            <span className="font-serif text-xl text-foreground">
-              {listAlwaysOpen ? t("menu.results.theWineList") : t("menu.results.everythingElse")}{" "}
-              <span className="text-sm font-sans text-muted-foreground">
-                ({groups.other.length})
-              </span>
-            </span>
-            {!listAlwaysOpen && (
-              <ChevronDown
-                size={18}
-                className={cn(
-                  "transition-transform text-muted-foreground",
-                  showOther && "rotate-180",
-                )}
+      {guided && (
+        <>
+          <div className="mt-3 text-[15px]">
+            {colours.length > 1 && (
+              <InkChoice
+                label={t("add.field.type")}
+                value={colour}
+                onChange={setColour}
+                options={[
+                  { value: "all", label: t("menu.results.long.anyColour") },
+                  ...colours.map((c) => ({ value: c, label: wineTypeLabel(c) })),
+                ]}
               />
             )}
-          </button>
-          {otherOpen && (
-            <ul className="space-y-3 mt-3">{groups.other.map((s) => row(s, "other"))}</ul>
+            {limits.length > 0 && (
+              <InkChoice
+                label={t("add.field.price")}
+                value={limit}
+                onChange={setLimit}
+                options={[
+                  { value: "any", label: t("menu.results.long.anyPrice") },
+                  ...limits.map((n) => ({
+                    value: String(n),
+                    label: t("menu.results.long.upTo", { price: formatMoney(n, shownCurrency) }),
+                  })),
+                ]}
+              />
+            )}
+          </div>
+          {picks.length > 0 && (
+            <section className="mt-6">
+              <h2 className="hand hand-sm mb-2">{t("menu.results.long.picks")}</h2>
+              <ul>
+                {picks.map((s) => (
+                  <Fragment key={s.item.id}>
+                    {line(s)}
+                    {s.reason && (
+                      <li className="hand -mt-1 mb-5 text-[1.0625rem] leading-snug">{sentence(s.reason)}</li>
+                    )}
+                  </Fragment>
+                ))}
+              </ul>
+            </section>
           )}
-        </section>
-
+          <h2 className="hand hand-sm mt-9">{t("menu.results.long.whole")}</h2>
+          {long && (
+          <label className="mt-2 flex h-12 items-center gap-2.5 border-b border-foreground">
+            <Search size={17} strokeWidth={1.6} aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoComplete="off"
+              aria-label={t("menu.results.long.search")}
+              placeholder={t("diary.searchShort")}
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+          )}
+          {listed.length === 0 && <p className="mt-4 text-muted-foreground">{t("menu.results.long.nothing")}</p>}
+        </>
       )}
 
+      {sections.map((section) => {
+        if (!long) {
+          return (
+            <section key={section.key} className="mt-7">
+              {section.title && <h2 className="mb-1 text-sm font-semibold">{section.title}</h2>}
+              <ul>{section.items.map((s) => line(s, guided ? "full" : "line"))}</ul>
+            </section>
+          );
+        }
+        // Searching opens what it finds.
+        const shown = words.length > 0 || unfolded.includes(section.key);
+        const marked = section.items.filter((s) => picks.includes(s)).length;
+        return (
+          <section key={section.key} className="border-b border-border">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={shown}
+                onClick={() =>
+                  setUnfolded((keys) =>
+                    keys.includes(section.key) ? keys.filter((k) => k !== section.key) : [...keys, section.key],
+                  )
+                }
+                className="flex min-h-12 w-full items-center gap-3 py-2 text-left"
+              >
+                <span className="min-w-0 flex-1 break-words font-medium">{section.title || t("menu.results.theWineList")}</span>
+                {marked > 0 && <span className="flex-none text-[13px] font-semibold">{t("menu.results.long.marked", { count: marked })}</span>}
+                <span className="flex-none text-[13px] text-muted-foreground">{section.items.length}</span>
+                <ChevronDown size={16} strokeWidth={1.6} aria-hidden className={cn("flex-none transition-transform", shown && "rotate-180")} />
+              </button>
+            </h3>
+            {shown && <ul className="pb-3">{section.items.map((s) => line(s, "full"))}</ul>}
+          </section>
+        );
+      })}
+
       {unreadable.length > 0 && (
-        <section>
-          <h2 className="font-serif text-2xl text-foreground mb-1 flex items-center gap-2">
-            <ScanLine size={18} className="text-muted-foreground" /> {t("menu.results.couldntReadProperly")}
-          </h2>
-          <p className="text-sm text-muted-foreground mb-3">{t("menu.results.notSavedHint")}</p>
-          <ul className="space-y-3">
+        <section className="mt-10">
+          <h2 className="hand hand-sm">{t("menu.results.couldntReadProperly")}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{t("menu.results.notSavedHint")}</p>
+          <ul>
             {unreadable.map((item) => {
               const draft = drafts[item.id] ?? {
                 name: item.parsed_name ?? "",
                 producer: item.parsed_producer ?? "",
               };
               return (
-                <li
-                  key={item.id}
-                  className="rounded-2xl border border-dashed border-border bg-card p-4"
-                >
-                  <p className="text-xs text-muted-foreground mb-2">
-                    {t("menu.results.readAs", { text: item.parsed_name ?? item.raw_text ?? "—" })}
-                    {item.price != null ? ` · ${formatMoney(item.price, currencyOf(item))}` : ""}
+                <li key={item.id} className="border-b border-border py-4">
+                  <p className="mb-2 text-[13px] text-muted-foreground">
+                    {t("menu.results.readAs", { text: item.parsed_name ?? item.raw_text ?? "?" })}
+                    {item.price != null ? `, ${formatMoney(item.price, currencyOf(item))}` : ""}
                   </p>
                   <div className="space-y-2">
                     <Input
@@ -597,31 +653,23 @@ export function MenuResults({
                       onChange={(e) =>
                         setDrafts((d) => ({ ...d, [item.id]: { ...draft, name: e.target.value } }))
                       }
+                      aria-label={t("menu.results.wineNamePlaceholder")}
                       placeholder={t("menu.results.wineNamePlaceholder")}
-                      className="bg-background"
                     />
                     <Input
                       value={draft.producer}
                       onChange={(e) =>
-                        setDrafts((d) => ({
-                          ...d,
-                          [item.id]: { ...draft, producer: e.target.value },
-                        }))
+                        setDrafts((d) => ({ ...d, [item.id]: { ...draft, producer: e.target.value } }))
                       }
+                      aria-label={t("menu.results.producerPlaceholder")}
                       placeholder={t("menu.results.producerPlaceholder")}
-                      className="bg-background"
                     />
                   </div>
                   <div className="mt-3 flex gap-2">
-                    <Button size="sm" disabled={busy === item.id} onClick={() => onFix(item)}>
+                    <Button disabled={busy === item.id} onClick={() => void onFix(item)}>
                       {t("menu.results.saveThisName")}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy === item.id}
-                      onClick={() => onDiscard(item)}
-                    >
+                    <Button variant="outline" disabled={busy === item.id} onClick={() => void onDiscard(item)}>
                       <Trash2 size={14} /> {t("menu.results.discard")}
                     </Button>
                   </div>
@@ -632,11 +680,136 @@ export function MenuResults({
         </section>
       )}
 
-      {items.length === 0 && (
-        <p className="text-center text-sm text-muted-foreground py-10">
-          {t("menu.results.noWinesFound")}
-        </p>
+      {items.length === 0 && <p className="mt-6">{t("menu.results.noWinesFound")}</p>}
+
+      {footer}
+
+      {/* Room for the note, so the last lines can scroll clear of it. */}
+      {open && <div className="h-72" aria-hidden="true" />}
+      {open && (
+        <WineNote
+          s={open}
+          price={price(open.item, true)}
+          name={nameOf(open.item)}
+          rank={picks.findIndex((p) => p.item.id === open.item.id)}
+          picks={picks.length}
+          busy={busy === open.item.id}
+          done={done[open.item.id]}
+          onNext={() => showPick((picks.findIndex((p) => p.item.id === open.item.id) + 1) % picks.length)}
+          onClose={() => setOpenId("")}
+          onOrdered={() => void onOrdered(open)}
+          onWishlist={() => void onWishlist(open)}
+        />
       )}
     </div>
+  );
+}
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The wine being looked at, held above the tab bar while the list scrolls behind it. */
+function WineNote({
+  s,
+  name,
+  price,
+  rank,
+  picks,
+  busy,
+  done,
+  onNext,
+  onClose,
+  onOrdered,
+  onWishlist,
+}: {
+  s: ScoredItem;
+  name: string;
+  price: ReactNode;
+  /** its place among the suggestions, or -1 */
+  rank: number;
+  picks: number;
+  busy: boolean;
+  done?: "wishlist" | "tasted";
+  onNext: () => void;
+  onClose: () => void;
+  onOrdered: () => void;
+  onWishlist: () => void;
+}) {
+  const { t } = useTranslation();
+  const facts = [
+    s.item.parsed_producer,
+    wineTypeLabel(s.wine_type),
+    s.grapes.join(", "),
+    ...Object.entries(s.item.attributes ?? {})
+      .filter(([, v]) => v === true)
+      .map(([k]) => t(`menu.results.attribute.${k}`, { defaultValue: k })),
+  ].filter(Boolean);
+  const reason = rank >= 0 && s.reason ? sentence(s.reason) : null;
+  return (
+    <aside
+      aria-label={name}
+      className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 mx-auto max-h-[min(52vh,calc(100dvh-19rem))] max-w-md overflow-y-auto border-t border-border bg-background px-6 pb-4 pt-3"
+    >
+      <div className="flex items-start gap-3">
+        <p className="min-w-0 flex-1 break-words pt-2 font-semibold leading-tight">
+          {name}
+          {s.item.parsed_vintage && <span className="font-normal text-muted-foreground"> {s.item.parsed_vintage}</span>}
+        </p>
+        <span className="pt-2">{price}</span>
+        <button type="button" onClick={onClose} aria-label={t("menu.results.close")} className="-mr-3 grid h-11 w-11 flex-none place-items-center">
+          <X size={18} strokeWidth={1.6} />
+        </button>
+      </div>
+      {facts.length > 0 && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{facts.join(", ")}</p>}
+      {s.filled && (
+        <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+          {t("menu.results.filledFromAppellation", {
+            fields:
+              s.filled.grapes && s.filled.wine_type
+                ? t("menu.results.filledGrapesAndColour")
+                : s.filled.grapes
+                  ? t("menu.results.filledGrapes")
+                  : t("menu.results.filledColour"),
+            appellation: s.filled.appellation,
+          })}
+        </p>
+      )}
+      {reason && <p className="hand mt-3 text-[1.1875rem] leading-snug">{reason}</p>}
+      {s.diary && (
+        <div className="mt-3">
+          <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+            <StarRating value={s.diary.rating ?? 0} size={16} />
+            {formatDate(s.diary.tasted_on)}
+          </div>
+          {s.diary.notes && <p className="hand hand-xs mt-2 line-clamp-3 leading-snug">{s.diary.notes}</p>}
+        </div>
+      )}
+      {done ? (
+        <p className="mt-3 flex min-h-11 items-center font-medium">
+          {done === "wishlist" ? t("menu.results.onWishlist") : t("menu.results.logged")}
+        </p>
+      ) : (
+        <div className="mt-3 flex gap-2.5">
+          <button type="button" disabled={busy} onClick={onOrdered} className="btn-ink h-12 flex-1 px-3 disabled:opacity-50">
+            {t("menu.results.iOrderedThis")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onWishlist}
+            className="h-12 flex-1 rounded-[3px] border-[1.5px] border-foreground px-3 font-semibold disabled:opacity-50"
+          >
+            {t("menu.results.addToWishlist")}
+          </button>
+        </div>
+      )}
+      {rank >= 0 && picks > 1 && (
+        <button type="button" onClick={onNext} className="mt-1 flex h-11 w-full items-center justify-between text-sm">
+          <span className="text-muted-foreground">{t("menu.results.pickOf", { rank: rank + 1, total: picks })}</span>
+          <span className="font-medium underline underline-offset-4">
+            {rank + 1 < picks ? t("menu.results.nextPick") : t("menu.results.backToFirst")}
+          </span>
+        </button>
+      )}
+    </aside>
   );
 }

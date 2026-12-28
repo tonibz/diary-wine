@@ -63,7 +63,10 @@ If no appellation is printed, return null rather than substituting a region or a
 Rules. If something is not legible on the label, return null instead of guessing. Many European labels never print the colour or the grape, so you may infer those from the appellation, but you must list every field you inferred in inferred_fields. Set confidence low when the photo is blurred, badly lit, cropped, or the label is at a steep angle.`;
 
 /** Production now runs the strict prompt; BASELINE_PROMPT keeps the original text for the eval harness. */
-export const RECOGNISE_PROMPT = strictPrompt(BASELINE_PROMPT);
+export const RECOGNISE_PROMPT = strictPrompt(BASELINE_PROMPT).replace(
+  "- wine_type: one of red, white, rose, sparkling, dessert, fortified",
+  "- wine_type: one of red, white, rose, orange, sparkling, dessert, fortified. Use orange only for white grapes made with skin contact, when the label says so (orange, amber, skin contact, ramato, brisat, vino naranja) or this exact wine is known for it; otherwise white",
+);
 
 /** Web Crypto only — this runs on the Cloudflare Workers runtime, not Node. */
 async function sha256Hex(input: ArrayBuffer | Uint8Array | string): Promise<string> {
@@ -208,6 +211,7 @@ export const recogniseLabel = createServerFn({ method: "POST" })
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
+        signal: AbortSignal.timeout(55_000),
         headers: {
           "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
@@ -215,7 +219,8 @@ export const recogniseLabel = createServerFn({ method: "POST" })
         },
         body: JSON.stringify({
           model: modelName,
-          max_tokens: 1000,
+          // The model may think before it answers, and that counts here: too little and the answer is cut off.
+          max_tokens: 3000,
           messages: [{ role: "user", content }],
         }),
       });

@@ -71,6 +71,13 @@
       "when": 1798170945356,
       "tag": "0009_ai_usage_keep_deleted_and_server_only_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798332783116,
+      "tag": "0010_add_orange_wine_type",
+      "breakpoints": true
     }
   ]
 }

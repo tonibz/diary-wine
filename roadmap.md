@@ -23,5 +23,14 @@
 
 - [x] Look and feel: research inspiration (wine apps, Pinterest boards) and draw three style boards in Files (moodboards/).
 - [x] Look and feel: Field journal direction tried and removed; a different design is being prepared.
-- [x] Landing: use the supplied Viña Bosconia 2004 photo, matching example details, and subtle paper grain.
-- [ ] Green Tangerine: verify the reported missing grapes, shifted prices and truncated names against the original menu photo, including its x1000 VND footer (waiting on photo; stored scans unchanged).
+- [x] Handwritten redesign, part 1: look, bottom bar, diary, search, first page, wine page with page turn.
+- [x] Handwritten redesign, part 2: add a wine, To try, My taste from ratings.
+- [x] Handwritten redesign, part 3: restaurant list.
+- [x] Handwritten redesign, part 4: long restaurant lists, landing page.
+- [x] Handwritten redesign, parts 6 and 7: suggestions from average ratings, remaining screens.
+- [x] Handwritten redesign, part 8: one form to edit a wine, a page for wines to try.
+- [x] Handwritten redesign, part 9: price shown and safe from the mouse wheel, x1000 lists, faster menu reading, more search filters.
+- [x] Orange as a type of wine.
+- [x] Handwritten redesign, part 11: Vina Bosconia photo, light paper grain, no guessed names on wine lists.
+- [x] Handwritten redesign, part 12: error pages, calmer loading, example rows removed.
+- [x] Label reading: room for the whole answer, and a time limit on the server.

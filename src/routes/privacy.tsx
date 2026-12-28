@@ -45,10 +45,10 @@ function PrivacyPage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-xl px-5 pt-8 pb-16">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <Link to="/" className="inline-flex h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft size={16} /> Wine Diary
         </Link>
-        <h1 className="mt-6 text-4xl font-serif text-primary">{content.title}</h1>
+        <h1 className="hand hand-lg mt-4 text-balance text-primary">{content.title}</h1>
         <p className="mt-2 text-xs text-muted-foreground">{content.updatedLabel}</p>
         <p className="sr-only">updated {PRIVACY_UPDATED}</p>
 
@@ -60,7 +60,7 @@ function PrivacyPage() {
 
         {content.sections.map((section, i) => (
           <section key={i} className="mt-10">
-            <h2 className="font-serif text-2xl text-foreground">{section.heading}</h2>
+            <h2 className="text-lg font-semibold">{section.heading}</h2>
             <div className="mt-3 space-y-4 leading-relaxed text-foreground">
               {section.paragraphs.map((p, j) => (
                 <Paragraph key={j} text={p} />

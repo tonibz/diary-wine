@@ -1,53 +1,57 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BookHeart, Sparkles, Settings, Plus, Bookmark } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 const tabs = [
-  { to: "/", labelKey: "nav.diary", icon: BookHeart },
-  { to: "/wishlist", labelKey: "nav.wishlist", icon: Bookmark },
-  { to: "/taste", labelKey: "nav.taste", icon: Sparkles },
-  { to: "/settings", labelKey: "nav.settings", icon: Settings },
+  { to: "/diary", labelKey: "nav.diary", within: ["/diary", "/search", "/entry", "/settings"] },
+  { to: "/add", labelKey: "nav.add", within: ["/add"] },
+  { to: "/menu", labelKey: "nav.lists", within: ["/menu", "/menus", "/wishlist"] },
+  { to: "/taste", labelKey: "nav.taste", within: ["/taste"] },
 ] as const;
 
+const isWithin = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`);
 
 export function BottomTabs() {
-  const { t: translate } = useTranslation();
+  const { t } = useTranslation();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const fromTry = useRouterState({ select: (s) => !!(s.location.state as { fromTry?: boolean }).fromTry });
   // Focused, single-task flows own the bottom of the screen.
   if (pathname.startsWith("/bulk")) return null;
   return (
-
-    <>
-      <Link
-        to="/add"
-        aria-label={translate("nav.add")}
-        className="fixed bottom-24 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-notebook transition-transform active:scale-95 hover:bg-secondary"
-      >
-        <Plus size={26} />
-      </Link>
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto flex max-w-md justify-around px-2 py-2">
-          {tabs.map((t) => {
-            const active = pathname === t.to;
-            const Icon = t.icon;
-            return (
-              <li key={t.to}>
-                <Link
-                  to={t.to}
-                  className={cn(
-                    "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-xs transition-colors",
-                    active ? "text-primary" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <Icon size={22} strokeWidth={active ? 2.2 : 1.8} />
-                  <span className={cn(active && "font-medium")}>{translate(t.labelKey)}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    </>
+    <nav
+      aria-label={t("nav.main")}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
+    >
+      <ul className="mx-auto grid h-16 max-w-md grid-cols-4 items-center px-3.5">
+        {tabs.map((tab) => {
+          const active =
+            fromTry && isWithin(pathname, "/entry")
+              ? tab.to === "/menu"
+              : tab.within.some((base) => isWithin(pathname, base));
+          return (
+            <li key={tab.to}>
+              <Link
+                to={tab.to}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative grid h-12 place-items-center text-[15px]",
+                  active ? "font-semibold text-primary" : "text-foreground",
+                )}
+              >
+                {t(tab.labelKey)}
+                {active && (
+                  <img
+                    src="/ink/under.svg"
+                    alt=""
+                    className="absolute bottom-1 left-1/2 h-[7px] w-[54px] -translate-x-1/2"
+                  />
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

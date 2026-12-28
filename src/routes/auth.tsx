@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Wine } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { i18next } from "@/i18n";
 import { useLanguage } from "@/lib/language";
 import { validateAuthSearch } from "@/lib/auth-search";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
   // Preserve where the user was heading (e.g. an OAuth consent screen) so they
@@ -161,23 +161,21 @@ function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-6 py-10 bg-background">
+    <div className="paper flex min-h-screen flex-col items-center bg-background px-6 pb-8 pt-10">
       <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center gap-3 mb-8">
-          <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-            <Wine size={28} />
-          </div>
-          <h1 className="text-4xl font-serif text-primary">{t("auth.appName")}</h1>
-          <p className="text-sm text-muted-foreground text-center">
-            {t("auth.tagline")}
-          </p>
+        <Link to="/" className="hand hand-xs inline-grid h-11 place-items-center text-primary">
+          {t("auth.appName")}
+        </Link>
+        <div className="mb-9 mt-5 flex items-end justify-between gap-5">
+          <h1 className="hand hand-lg text-balance text-primary">{mode === "signup" ? t("auth.startTitle") : t("auth.backTitle")}</h1>
+          <img src="/ink/candle.svg" alt="" className="h-[104px] flex-none" />
         </div>
 
-        <div className="rounded-2xl bg-card p-6 shadow-notebook border border-border space-y-3">
+        <div className="space-y-3">
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            className="h-[3.25rem] w-full border-foreground text-base font-semibold"
             disabled={busy !== null}
             onClick={() => withProvider("google")}
           >
@@ -186,7 +184,7 @@ function AuthPage() {
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            className="h-[3.25rem] w-full border-foreground text-base font-semibold"
             disabled={busy !== null}
             onClick={() => withProvider("apple")}
           >
@@ -195,7 +193,7 @@ function AuthPage() {
 
           <div className="flex items-center gap-3 py-2">
             <div className="h-px flex-1 bg-border" />
-            <span className="text-xs text-muted-foreground font-serif">{t("auth.or")}</span>
+            <span className="text-sm text-muted-foreground">{t("auth.or")}</span>
             <div className="h-px flex-1 bg-border" />
           </div>
 
@@ -234,20 +232,20 @@ function AuthPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <Button type="submit" disabled={busy !== null} className="w-full">
-              {busy === "password" ? "…" : mode === "signin" ? t("auth.signIn") : t("auth.createAccount")}
-            </Button>
+            <button type="submit" disabled={busy !== null} className="btn-ink w-full disabled:opacity-50">
+              {busy === "password" ? t("common.oneMoment") : mode === "signin" ? t("auth.signIn") : t("auth.createAccount")}
+            </button>
             <button
               type="button"
               onClick={sendMagicLink}
               disabled={busy !== null}
-              className="w-full text-sm text-muted-foreground hover:text-foreground underline underline-offset-4"
+              className="h-11 w-full font-medium underline underline-offset-4"
             >
               {busy === "magic" ? t("auth.sendingLink") : t("auth.magicLink")}
             </button>
             <button
               type="button"
-              className="w-full text-sm text-muted-foreground hover:text-foreground"
+              className="!mt-0 h-11 w-full text-muted-foreground"
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
             >
               {mode === "signin" ? t("auth.newHere") : t("auth.alreadyHaveOne")}
@@ -255,26 +253,22 @@ function AuthPage() {
           </form>
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-4 text-sm text-muted-foreground">
+        <div className="mt-6 flex items-center justify-center gap-2 border-t border-border pt-3 text-sm">
           {(["en", "es"] as const).map((code) => (
             <button
               key={code}
               type="button"
               onClick={() => setLanguage(code)}
               aria-pressed={language === code}
-              className={
-                language === code
-                  ? "font-medium text-foreground underline underline-offset-4"
-                  : "hover:text-foreground"
-              }
+              className={cn("h-11 px-2", language === code ? "font-semibold" : "text-muted-foreground")}
             >
               {code === "en" ? "English" : "Español"}
             </button>
           ))}
         </div>
 
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">
+        <p className="text-center text-sm text-muted-foreground">
+          <Link to="/privacy" className="inline-grid h-11 place-items-center underline underline-offset-4">
             {t("auth.privacyLink")}
           </Link>
         </p>

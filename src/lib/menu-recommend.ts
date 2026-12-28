@@ -8,6 +8,7 @@ import { grapeKeyInText, wholeWordInText } from "@/lib/grape-match";
 import { i18next } from "@/i18n";
 import { wineTypeLabel } from "@/lib/wine-type";
 import { toDate } from "@/lib/format";
+import { countryName } from "@/lib/country-name";
 
 /**
  * Recommendation and reference bookkeeping. Never shown to the user — the
@@ -34,96 +35,120 @@ function reportQuiet(what: string, error: unknown) {
 
 export const MIN_RATED_FOR_SUGGESTIONS = 5;
 
-/** Weights per the product brief. They sum to 1. */
-const W_GRAPE = 0.45;
-const W_REGION = 0.2;
-const W_COUNTRY = 0.15;
-const W_TYPE = 0.2;
-
 function titleCase(s: string) {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+  return s.replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, c: string) => gap + c.toLocaleUpperCase());
 }
 
-type Facet = {
-  /** normalised key -> accumulated weight */
-  weight: Map<string, number>;
-  /** normalised key -> the best-loved diary wine carrying it */
-  exemplar: Map<string, DiaryWine>;
-  /** normalised key -> the label as the user's diary spells it */
-  label: Map<string, string>;
-  max: number;
-};
+type Kind = "type" | "country" | "region" | "appellation" | "grape";
+
+/** How far a kind of wine sits above or below the person's average, from few or many bottles. */
+type Effects = Record<Kind, Map<string, number>>;
+
+type Known = { region: string; country: string; grape: string };
 
 export type TasteProfile = {
-  /** only rated, tasted entries count — wishlist and unrated never do */
+  /** only rated, tasted entries count: wishlist and unrated never do */
   ratedCount: number;
-  grapes: Facet;
-  regions: Facet;
-  countries: Facet;
-  types: Facet;
+  /** the average rating, out of 5 */
+  average: number;
+  effects: Effects;
+  /** normalised region or country -> the way the diary spells it */
+  places: Map<string, string>;
+  /** normalised appellation or region -> what the diary knows about wines from there */
+  within: Map<string, Known>;
+  wines: DiaryWine[];
 };
 
-function emptyFacet(): Facet {
-  return { weight: new Map(), exemplar: new Map(), label: new Map(), max: 0 };
+/**
+ * Bottles needed before a kind of wine counts for half of its own average.
+ * Checked against T's 316 ratings: anything from half to double gives the same picks.
+ */
+const DOUBT: Record<Kind, number> = { type: 10, country: 10, region: 5, appellation: 5, grape: 8 };
+
+const unique = (keys: string[]) => [...new Set(keys.filter(Boolean))];
+
+function keysOf(e: DiaryWine, kind: Kind): string[] {
+  if (kind === "type") return unique([normalise(e.wine_type)]);
+  if (kind === "country") return unique([normalise(e.country)]);
+  if (kind === "grape") return unique(e.grapes.map((g) => normalise(g)));
+  if (kind === "region") return unique([normalise(e.region)]);
+  // An appellation spelled like its region would count twice.
+  return unique([normalise(e.appellation)]).filter((a) => a !== normalise(e.region));
+}
+
+/** The commonest value, if it makes up at least this share of the list. */
+function usual(values: string[], share = 0.5): string {
+  const count = new Map<string, number>();
+  for (const v of values) count.set(v, (count.get(v) ?? 0) + 1);
+  const [value, times] = [...count].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+  return times >= values.length * share ? value : "";
+}
+
+const KINDS: Kind[] = ["type", "country", "region", "appellation", "grape"];
+
+/** The mean of what is known about these keys; unknown ones say nothing either way. */
+function effectOf(effects: Effects, kind: Kind, keys: string[]): number {
+  const known = keys.flatMap((k) => effects[kind].get(k) ?? []);
+  return known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0;
 }
 
 /**
- * Recency half-life of one year: a 5 rated last month outweighs a 5 from three
- * years ago, and a 3 barely registers next to either.
+ * The palate, from ratings. Each kind of wine gets the difference it makes once
+ * the others are accounted for, pulled towards zero when there are few bottles.
+ * A low rating counts against a wine as much as a high one counts for it.
  */
-function entryWeight(e: DiaryWine): number {
-  const rating = e.rating ?? 0;
-  // 3 stars is neutral-ish, 5 stars is the strong signal, 1-2 pull nothing.
-  const strength = Math.max(0, (rating - 2) / 3);
-  const tastedAt = toDate(e.tasted_on);
-  const days = tastedAt ? Math.max(0, (Date.now() - tastedAt.getTime()) / 86_400_000) : 0;
-  const recency = Math.pow(0.5, days / 365);
-  return strength * (0.25 + 0.75 * recency);
-}
-
-function add(facet: Facet, raw: string | null | undefined, weight: number, entry: DiaryWine) {
-  const key = normalise(raw);
-  if (!key || weight <= 0) return;
-  const next = (facet.weight.get(key) ?? 0) + weight;
-  facet.weight.set(key, next);
-  if (next > facet.max) facet.max = next;
-  if (!facet.label.has(key)) facet.label.set(key, (raw ?? "").trim());
-  const prev = facet.exemplar.get(key);
-  if (!prev || entryWeight(entry) > entryWeight(prev)) facet.exemplar.set(key, entry);
-}
-
-/** Build the weighted palate from rated, tasted diary entries only. */
 export function buildTasteProfile(entries: DiaryWine[]): TasteProfile {
-  const rated = entries.filter((e) => e.rating != null && e.rating > 0);
-  const profile: TasteProfile = {
-    ratedCount: rated.length,
-    grapes: emptyFacet(),
-    regions: emptyFacet(),
-    countries: emptyFacet(),
-    types: emptyFacet(),
-  };
-  for (const e of rated) {
-    const w = entryWeight(e);
-    if (w <= 0) continue;
-    for (const g of e.grapes) add(profile.grapes, g, w, e);
-    add(profile.regions, e.region, w, e);
-    add(profile.countries, e.country, w, e);
-    add(profile.types, e.wine_type, w, e);
+  const wines = entries.filter((e) => e.rating != null && e.rating > 0);
+  const average = wines.length ? wines.reduce((sum, e) => sum + (e.rating ?? 0), 0) / wines.length : 0;
+  const effects: Effects = { type: new Map(), country: new Map(), region: new Map(), appellation: new Map(), grape: new Map() };
+  const keyed = wines.map((e) => ({
+    rating: e.rating ?? 0,
+    keys: {
+      type: keysOf(e, "type"),
+      country: keysOf(e, "country"),
+      region: keysOf(e, "region"),
+      appellation: keysOf(e, "appellation"),
+      grape: keysOf(e, "grape"),
+    },
+  }));
+  for (let round = 0; round < 8; round++) {
+    for (const kind of KINDS) {
+      const sums = new Map<string, { total: number; count: number }>();
+      for (const { rating, keys } of keyed) {
+        let left = rating - average;
+        for (const other of KINDS) if (other !== kind) left -= effectOf(effects, other, keys[other]);
+        for (const key of keys[kind]) {
+          const sum = sums.get(key) ?? { total: 0, count: 0 };
+          sum.total += left;
+          sum.count += 1;
+          sums.set(key, sum);
+        }
+      }
+      effects[kind] = new Map([...sums].map(([key, s]) => [key, s.total / (s.count + DOUBT[kind])]));
+    }
   }
-  return profile;
-}
 
-function facetHit(facet: Facet, value: string | null | undefined) {
-  const key = normalise(value);
-  if (!key || !facet.max) return null;
-  const weight = facet.weight.get(key);
-  if (!weight) return null;
-  return {
-    key,
-    label: facet.label.get(key) ?? value ?? "",
-    share: weight / facet.max,
-    exemplar: facet.exemplar.get(key) ?? null,
-  };
+  const places = new Map<string, string>();
+  const from = new Map<string, DiaryWine[]>();
+  for (const e of wines) {
+    for (const place of [e.region, e.country]) {
+      const key = normalise(place);
+      if (key && !places.has(key)) places.set(key, (place ?? "").trim());
+    }
+    for (const area of unique([...keysOf(e, "appellation"), ...keysOf(e, "region")])) {
+      from.set(area, [...(from.get(area) ?? []), e]);
+    }
+  }
+  const within: TasteProfile["within"] = new Map();
+  for (const [area, list] of from) {
+    within.set(area, {
+      region: usual(list.map((e) => normalise(e.region))),
+      country: usual(list.map((e) => normalise(e.country))),
+      // Only where one grape is the rule, as Sangiovese is in Brunello.
+      grape: usual(list.map((e) => (e.grapes.length === 1 ? normalise(e.grapes[0]) : "")), 0.7),
+    });
+  }
+  return { ratedCount: wines.length, average, effects, places, within, wines };
 }
 
 /* ------------------------------------------------------------------ *
@@ -275,6 +300,35 @@ function praise(e: DiaryWine) {
     : i18next.t("recommend.praise.enjoyed");
 }
 
+/**
+ * How far above the person's average for its colour a wine must be to be suggested. A short
+ * diary can only hint, so the bar starts near zero and rises to 0.15.
+ */
+const margin = (ratings: number) => (0.15 * ratings) / (ratings + 30);
+
+/** The well-liked diary wine most like this line, to explain the suggestion with. */
+function closest(
+  profile: TasteProfile,
+  line: { type: string; grapes: string[]; appellations: string[]; regions: string[]; country: string },
+): { wine: DiaryWine; grape: string | null; alike: boolean } | null {
+  let best: { wine: DiaryWine; grape: string | null; alike: boolean; closeness: number } | null = null;
+  for (const wine of profile.wines) {
+    const rating = wine.rating ?? 0;
+    if (rating < 4 || rating <= profile.average) continue;
+    if (line.type && wine.wine_type && normalise(wine.wine_type) !== line.type) continue;
+    const grapes = keysOf(wine, "grape");
+    const grape = line.grapes.find((g) => grapes.includes(g)) ?? null;
+    const appellation = keysOf(wine, "appellation").some((a) => line.appellations.includes(a));
+    const region = keysOf(wine, "region").some((a) => line.regions.includes(a));
+    const country = line.country !== "" && normalise(wine.country) === line.country;
+    if (!grape && !appellation && !region && !country) continue;
+    const closeness = (grape ? 2 : 0) + (appellation ? 1.5 : 0) + (region ? 1.5 : 0) + (country ? 0.5 : 0) + rating * 0.4;
+    // Newest first, so a tie goes to the wine they remember best.
+    if (!best || closeness > best.closeness) best = { wine, grape, alike: !!grape || appellation || region, closeness };
+  }
+  return best;
+}
+
 export function scoreItem(
   item: MenuItemRow,
   profile: TasteProfile,
@@ -283,60 +337,70 @@ export function scoreItem(
   const grapes = filled?.grapes.length ? filled.grapes : (item.grapes ?? []);
   const wine_type = filled?.wine_type ?? item.wine_type ?? null;
   const text = lineText(item);
+  const { effects, within, places } = profile;
 
-  // The parser doesn't return region/country columns, so recognise them from
-  // the printed words, plus anything the appellation reference told us.
-  // Whole words only. For grapes, the words must not just be part of a longer
-  // grape on the line ("sauvignon" inside "cabernet sauvignon").
-  const findInText = (facet: Facet, asGrape = false) => {
-    let best: ReturnType<typeof facetHit> = null;
-    for (const key of facet.weight.keys()) {
-      if (key.length < 4) continue;
-      const found = asGrape
-        ? grapeKeyInText(key, text, grapes, facet.weight.keys())
-        : wholeWordInText(key, text);
-      if (!found) continue;
-      const hit = facetHit(facet, key);
-      if (hit && (!best || hit.share > best.share)) best = hit;
-    }
-    return best;
-  };
+  // The parser doesn't return region or country columns, so recognise them from
+  // the printed words. Whole words only, and never part of a longer grape name
+  // ("sauvignon" inside "cabernet sauvignon").
+  const type = normalise(wine_type);
+  const inText = (kind: Kind) =>
+    [...effects[kind].keys()].filter((key) => key.length >= 4 && wholeWordInText(key, text));
+  const appellations = inText("appellation");
+  const printed = unique([...appellations, ...inText("region")]);
+  const known = printed.flatMap((a) => within.get(a) ?? []);
+  // "Barolo" on its own still says Piedmont, Italy and Nebbiolo.
+  const regions = unique([...inText("region"), ...known.map((k) => k.region)]);
+  // "Spain, Portugal & Greece" as a heading says nothing about one wine.
+  const countries = inText("country");
+  const country = (countries.length === 1 ? countries[0] : undefined) ?? known.map((k) => k.country).find(Boolean) ?? "";
 
-  const grapeHits = grapes
-    .map((g) => facetHit(profile.grapes, g))
-    .filter((h): h is NonNullable<typeof h> => !!h)
-    .sort((a, b) => b.share - a.share);
-  const grapeHit = grapeHits[0] ?? findInText(profile.grapes, true);
-  const regionHit = findInText(profile.regions);
-  const countryHit = findInText(profile.countries);
-  const typeHit = wine_type ? facetHit(profile.types, wine_type) : null;
+  const listed = unique(grapes.map((g) => normalise(g)));
+  const named = listed.length
+    ? listed
+    : [...effects.grape.keys()].filter(
+        (key) =>
+          key.length >= 4 &&
+          // The town in "Vino Nobile di Montepulciano" is not the grape of that name.
+          !(key === "montepulciano" && /\bdi montepulciano\b/.test(text)) &&
+          grapeKeyInText(key, text, grapes, effects.grape.keys()),
+      );
+  const grapeKeys = named.length ? named : unique(appellations.map((a) => within.get(a)?.grape ?? ""));
 
-  const score =
-    (grapeHit ? W_GRAPE * grapeHit.share : 0) +
-    (regionHit ? W_REGION * regionHit.share : 0) +
-    (countryHit ? W_COUNTRY * countryHit.share : 0) +
-    (typeHit ? W_TYPE * typeHit.share : 0);
+  // Reds are compared with reds: someone asking for one wants the best of those.
+  const usualForType = profile.average + effectOf(effects, "type", [type]);
+  const expected =
+    usualForType +
+    effectOf(effects, "country", [country]) +
+    effectOf(effects, "grape", grapeKeys) +
+    effectOf(effects, "region", regions) +
+    effectOf(effects, "appellation", appellations);
 
   // A recommendation must always name the diary wine behind it.
-  const primary = grapeHit ?? regionHit ?? countryHit ?? typeHit;
-  const exemplar = primary?.exemplar ?? null;
+  const like =
+    profile.ratedCount > 0 && expected >= usualForType + margin(profile.ratedCount)
+      ? closest(profile, { type, grapes: grapeKeys, appellations, regions, country })
+      : null;
+  const region = regions.map((a) => places.get(a)).find(Boolean) ?? null;
+  const countryLabel = places.get(country) ?? null;
   let reason: string | null = null;
-  if (exemplar) {
-    const where = regionHit?.label ?? countryHit?.label ?? null;
-    const what = grapeHit
-      ? titleCase(grapeHit.label)
+  if (like) {
+    // Only name a grape the list or the name gives; one worked out from the place stays unsaid.
+    const grape = like.grape && named.includes(like.grape) ? like.grape : named[0];
+    const where = region ?? countryLabel;
+    const what = grape
+      ? titleCase(grapes.find((g) => normalise(g) === grape) ?? grape)
       : wine_type
         ? i18next.t("recommend.wineTypeGeneric", {
             type: wineTypeLabel(wine_type).toLowerCase(),
+            context: wine_type,
           })
         : i18next.t("recommend.wineGeneric");
-    const head = where
-      ? i18next.t("recommend.headWithPlace", { what, where: titleCase(where) })
-      : what;
-    reason = i18next.t("recommend.reason", {
-      head,
-      name: exemplar.name,
-      praise: praise(exemplar),
+    // Sharing only the country is not being alike, so say just that.
+    reason = i18next.t(like.alike ? "recommend.reason" : "recommend.reasonCountry", {
+      country: countryLabel ? countryName(countryLabel, i18next.t) : "",
+      head: where ? i18next.t("recommend.headWithPlace", { what, where }) : what,
+      name: like.wine.name,
+      praise: praise(like.wine),
     });
   }
 
@@ -344,10 +408,11 @@ export function scoreItem(
     item,
     grapes,
     wine_type,
-    region: regionHit?.label ?? null,
-    country: countryHit?.label ?? null,
+    region,
+    country: countryLabel,
     filled: filled?.fill ?? null,
-    score: Math.round(Math.min(1, score) * 1000) / 1000,
+    // The rating expected for this wine, from 1 to 5, as a number from 0 to 1.
+    score: Math.round(Math.min(1, Math.max(0, (expected - 1) / 4)) * 1000) / 1000,
     reason,
     diary: null,
   };

@@ -9,17 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { InkChoice } from "@/components/PageTabs";
 import { toast } from "sonner";
-import { Download, LogOut, Trash2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { i18next } from "@/i18n";
-import { LANGUAGES, type LanguageCode } from "@/i18n/locales";
+import { LANGUAGES } from "@/i18n/locales";
 import { useLanguage } from "@/lib/language";
 import { useAsyncData } from "@/lib/use-async-data";
 import { ErrorState } from "@/components/ErrorState";
@@ -151,70 +145,69 @@ function SettingsPage() {
   }
 
   return (
-    <div className="px-5 pt-8 pb-8">
-      <h1 className="text-4xl font-serif text-primary mb-6">{t("settings.title")}</h1>
+    <div className="px-6 pb-8 pt-8">
+      <Link to="/diary" className="inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground">
+        <ArrowLeft size={16} strokeWidth={1.6} /> {t("nav.diary")}
+      </Link>
+      <h1 className="hand hand-lg mt-3 text-primary">{t("settings.title")}</h1>
 
-      <section className="rounded-2xl bg-card p-5 border border-border shadow-notebook space-y-4">
+      <section className="mt-8 space-y-6">
         <div className="space-y-1.5">
-          <Label>{t("settings.displayName")}</Label>
-          <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          <Label htmlFor="settings-name">{t("settings.displayName")}</Label>
+          <Input id="settings-name" autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label>{t("settings.email")}</Label>
-          <Input value={email} disabled />
+          <p className="text-sm font-medium">{t("settings.email")}</p>
+          <p className="break-words text-muted-foreground">{email}</p>
         </div>
-        <div className="space-y-1.5 pt-2 border-t border-border">
-          <Label>{t("settings.language")}</Label>
-          <Select value={language} onValueChange={(v) => setLanguage(v as LanguageCode)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {LANGUAGES.map((l) => (
-                <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">{t("settings.languageHint")}</p>
+        <div>
+          <p className="text-sm font-medium">{t("settings.language")}</p>
+          <InkChoice
+            label={t("settings.language")}
+            value={language}
+            onChange={setLanguage}
+            options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
+          />
         </div>
-        <div className="flex items-start justify-between gap-4 pt-2 border-t border-border">
+        <div className="flex items-start justify-between gap-6">
           <div className="space-y-1">
-            <Label>{t("settings.gpsTitle")}</Label>
-            <p className="text-xs text-muted-foreground">{t("settings.gpsHint")}</p>
+            <Label htmlFor="settings-gps">{t("settings.gpsTitle")}</Label>
+            <p className="text-sm text-muted-foreground">{t("settings.gpsHint")}</p>
           </div>
-          <Switch checked={gpsLookup} onCheckedChange={setGpsLookup} />
+          <Switch id="settings-gps" checked={gpsLookup} onCheckedChange={setGpsLookup} />
         </div>
         {/* Saving defaults over the user's real settings is worse than not saving. */}
         {loadError && (
-          <div className="pt-2 border-t border-border">
+          <div>
             <p className="text-sm text-destructive">{t("errorState.settingsBlocked")}</p>
             <ErrorState onRetry={reload} className="py-6" />
           </div>
         )}
-        <Button onClick={save} disabled={saving || blocked}>
-          {saving ? "…" : t("common.save")}
-        </Button>
+        <button type="button" className="btn-ink px-9 disabled:opacity-50" onClick={() => void save()} disabled={saving || blocked}>
+          {saving ? t("common.saving") : t("common.save")}
+        </button>
       </section>
 
-      <section className="mt-6 border-t border-border pt-6">
-        <h2 className="font-serif text-xl text-foreground">{t("settings.exportTitle")}</h2>
+      <section className="mt-9 border-t border-border pt-7">
+        <h2 className="font-semibold">{t("settings.exportTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("settings.exportHint")}</p>
         <Button variant="outline" className="mt-4" disabled={exporting} onClick={() => void exportDiary()}>
-          <Download size={16} />
           {exporting ? t("settings.exportPreparing") : t("settings.exportButton")}
         </Button>
       </section>
 
-      <section className="mt-6 border-t border-border pt-6">
-        <h2 className="font-serif text-xl text-foreground">{t("settings.deleteTitle")}</h2>
+      <section className="mt-9 border-t border-border pt-7">
+        <h2 className="font-semibold">{t("settings.deleteTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("settings.deleteHint")}</p>
         <AlertDialog onOpenChange={(open) => !open && setDeleteText("")}>
           <AlertDialogTrigger asChild>
             <Button variant="outline" className="mt-4 text-destructive hover:text-destructive">
-              <Trash2 size={16} /> {t("settings.deleteButton")}
+              {t("settings.deleteButton")}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{t("settings.deleteDialogTitle")}</AlertDialogTitle>
+              <AlertDialogTitle className="hand hand-sm text-primary">{t("settings.deleteDialogTitle")}</AlertDialogTitle>
               <AlertDialogDescription asChild>
                 <div className="space-y-3 text-left">
                   <p>{t("settings.deleteDialogBody")}</p>
@@ -256,12 +249,12 @@ function SettingsPage() {
 
       <button
         onClick={signOut}
-        className="mt-6 w-full flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-3 text-muted-foreground hover:text-destructive"
+        className="mt-9 h-12 w-full border-y border-border font-medium"
       >
-        <LogOut size={18} /> {t("settings.signOut")}
+        {t("settings.signOut")}
       </button>
 
-      <p className="text-center text-xs text-muted-foreground mt-8 font-serif">
+      <p className="mt-8 text-center text-sm text-muted-foreground">
         {t("settings.footer")}{" "}
         <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">
           {t("settings.privacyLink")}

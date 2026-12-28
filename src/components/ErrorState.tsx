@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { CloudOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -19,10 +18,7 @@ export function ErrorState({
 
   return (
     <div className={`text-center py-16 px-4 ${className}`} role="alert">
-      <div className="mx-auto h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mb-4 text-primary">
-        <CloudOff size={28} />
-      </div>
-      <h2 className="text-2xl font-serif text-foreground">{t("errorState.title")}</h2>
+      <h2 className="hand hand-sm">{t("errorState.title")}</h2>
       <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto">
         {offline ? t("errorState.offline") : t("errorState.body")}
       </p>
