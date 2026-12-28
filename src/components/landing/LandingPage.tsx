@@ -156,6 +156,7 @@ const LINES = [
 
 function ListPage() {
   const { t } = useTranslation();
+  const { language } = useLanguage();
   return (
     <Example>
       <h3 className="text-sm font-semibold">{t("wineType.red")}</h3>
@@ -173,7 +174,7 @@ function ListPage() {
                 </span>
                 <span className={cn("block text-[13px] font-normal text-muted-foreground", (first || second) && "mt-2.5")}>{l.producer}</span>
               </span>
-              <span>{l.price}</span>
+              <span className="whitespace-nowrap">{language === "es" ? `${l.price} €` : `$${l.price}`}</span>
             </li>
           );
         })}
