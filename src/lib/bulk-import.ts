@@ -26,6 +26,7 @@ import { checkAgainstReference } from "@/lib/appellation-check";
 import { captureClientError } from "@/lib/sentry-browser";
 import { errorFields, toError } from "@/lib/to-error";
 import type { LabelPairInput } from "./label-similarity";
+import { guessedFields } from "@/lib/label-doubt";
 import { i18next } from "@/i18n";
 import { isQuotaBlock, quotaMessageKey, type QuotaBlockCode } from "@/lib/ai-quota";
 
@@ -332,8 +333,8 @@ export async function recogniseItem(
     error: null,
     confidence: d.confidence,
     modelData: d,
-    inferredFields: d.inferred_fields ?? [],
-    dataSource: d.inferred_fields?.length ? "inferred" : "label",
+    inferredFields: guessedFields(d),
+    dataSource: guessedFields(d).length ? "inferred" : "label",
     fields: {
       name: d.name ?? "",
       producer: d.producer ?? "",

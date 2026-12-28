@@ -317,6 +317,7 @@
       "savedWishlist": "Añadido a tu lista de por probar.",
       "nameRequired": "Hace falta un nombre, aunque sea aproximado.",
       "hadBefore": "Ya lo habías probado. Añadido como una cata nueva.",
+      "fromOthers": "Alguien ya había añadido este vino, así que su página usa ese nombre y esos datos. Comprueba los marcados con «¿seguro?».",
       "saveFailed": "No se pudo guardar"
     },
     "readingFailed": "No he podido leer la foto que has subido",
@@ -324,6 +325,7 @@
     "review": {
       "title": "¿Es este?",
       "from": "De",
+      "unsureNote": "La foto se leía mal, así que nada es seguro. Compruébalo antes de guardar.",
       "guessNote": "La etiqueta no dice lo que está marcado con «¿seguro?». Lo he deducido, así que compruébalo.",
       "change": "Cambiar o añadir algo",
       "paste": "Pegarlo en mi diario",

@@ -317,6 +317,7 @@
       "savedWishlist": "Added to your list to try.",
       "nameRequired": "A name is needed, even a rough one.",
       "hadBefore": "You've had this before. Added as a new tasting.",
+      "fromOthers": "Someone had already added this wine, so its page uses their name and details. Check the ones marked as a guess.",
       "saveFailed": "Save failed"
     },
     "readingFailed": "Could not read the uploaded photo",
@@ -324,6 +325,7 @@
     "review": {
       "title": "Is this the one?",
       "from": "From",
+      "unsureNote": "This photo was hard to read, so all of it is a guess. Check it before you save.",
       "guessNote": "The label doesn't say the parts marked as a guess. I worked them out, so check them.",
       "change": "Change or add something",
       "paste": "Paste it in my diary",

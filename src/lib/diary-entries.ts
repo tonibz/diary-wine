@@ -32,6 +32,7 @@ export type DiaryEntry = {
       wine_type: string | null;
       grapes: string[] | null;
       field_sources: FieldSources | null;
+      created_by: string | null;
     } | null;
   } | null;
   display_photo: string | null;
@@ -40,7 +41,7 @@ export type DiaryEntry = {
 const descending = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
 
 const COLUMNS =
-  "id, created_at, photo_url, rating, tasted_on, place, company, notes, price_paid, price_currency, vintage_row:wine_vintages(id, vintage, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes, field_sources))";
+  "id, created_at, photo_url, rating, tasted_on, place, company, notes, price_paid, price_currency, vintage_row:wine_vintages(id, vintage, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes, field_sources, created_by))";
 
 const newestFirst = (a: DiaryEntry, b: DiaryEntry) =>
   descending(a.tasted_on, b.tasted_on) || descending(a.created_at, b.created_at);

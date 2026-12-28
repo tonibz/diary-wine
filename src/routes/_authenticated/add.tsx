@@ -32,6 +32,7 @@ import {
   buildFieldSources,
   rowDataSource,
   diffCorrections,
+  valuesEquivalent,
   mergeFieldSources,
 } from "@/lib/field-provenance";
 import { fieldLabelList } from "@/lib/field-label";
@@ -68,6 +69,7 @@ import { useTranslation } from "react-i18next";
 import { wineTypeLabel, wineTypeOptions } from "@/lib/wine-type";
 import { i18next } from "@/i18n";
 import type { LabelPairInput } from "@/lib/label-similarity";
+import { guessedFields, isDoubtful, isUsable } from "@/lib/label-doubt";
 import { useAuth } from "@/lib/auth-context";
 import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
 import { clearAddDraft, readAddDraft, writeAddDraft, type AddDraft } from "@/lib/add-draft";
@@ -402,7 +404,7 @@ function AddPage() {
         setDataSource("user");
         return;
       }
-      if (result.ok && result.data.confidence >= 0.6) {
+      if (result.ok && isUsable(result.data)) {
         setModelData(result.data);
         setBottle({
           name: result.data.name ?? "",
@@ -415,8 +417,8 @@ function AddPage() {
           grapes: result.data.grapes ?? [],
           alcohol_percent: result.data.alcohol_percent ? String(result.data.alcohol_percent) : "",
         });
-        setInferredFields(result.data.inferred_fields ?? []);
-        setDataSource(result.data.inferred_fields?.length ? "inferred" : "label");
+        setInferredFields(guessedFields(result.data));
+        setDataSource(guessedFields(result.data).length ? "inferred" : "label");
         await runReferenceCheck(result.recognition_id ?? null, result.data);
       } else {
         toast(t("add.toast.couldntRead"));
@@ -457,7 +459,7 @@ function AddPage() {
           toast.error(t(quotaMessageKey(result.code, "label") ?? "quota.global"));
           return;
         }
-        if (result.ok && result.data.confidence >= 0.6) {
+        if (result.ok && isUsable(result.data)) {
           setModelData(result.data);
           setBottle((b) => ({
             name: b.name || result.data.name || "",
@@ -472,8 +474,8 @@ function AddPage() {
               b.alcohol_percent ||
               (result.data.alcohol_percent ? String(result.data.alcohol_percent) : ""),
           }));
-          setInferredFields(result.data.inferred_fields ?? []);
-          setDataSource(result.data.inferred_fields?.length ? "inferred" : "label");
+          setInferredFields(guessedFields(result.data));
+          setDataSource(guessedFields(result.data).length ? "inferred" : "label");
           await runReferenceCheck(result.recognition_id ?? null, result.data);
         }
       }
@@ -552,6 +554,20 @@ function AddPage() {
     return wine.id;
   }
 
+  /** Joined to a wine somebody else added, whose page will not say what this person just confirmed. */
+  async function showsOthersDetails(wineId: string, draft: WineDraft, uid: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("wines")
+      .select("name, producer, appellation, region, country, wine_type, grapes, created_by")
+      .eq("id", wineId)
+      .single();
+    if (error) throw error;
+    if (data.created_by === uid) return false;
+    return (["name", "producer", "appellation", "region", "country", "wine_type", "grapes"] as const).some(
+      (f) => !valuesEquivalent(data[f], draft[f]),
+    );
+  }
+
   async function finalizeSave(
     wineId: string,
     draft: WineDraft,
@@ -571,7 +587,7 @@ function AddPage() {
     // Matched to a wine this user has already tasted? Only changes the wording
     // of the success message, so a failed check just means the usual message.
     const mergedIntoExisting = !!candidate && candidate.id === wineId;
-    const [, , vintageId, hadBefore] = await Promise.all([
+    const [, , vintageId, hadBefore, fromOthers] = await Promise.all([
       logAlias(wineId, draft.name, draft.producer, draft.data_source, uid).catch(
         quietly("add.logAlias"),
       ),
@@ -594,6 +610,9 @@ function AddPage() {
       findOrCreateVintage(wineId, draft.vintage, draft.alcohol_percent),
       tasted && mergedIntoExisting
         ? withTimeout(hasTastedWine(wineId, uid), 10_000).catch(quietly("add.hadBefore"))
+        : Promise.resolve(false),
+      mergedIntoExisting
+        ? withTimeout(showsOthersDetails(wineId, draft, uid), 10_000).catch(quietly("add.fromOthers"))
         : Promise.resolve(false),
     ]);
 
@@ -658,6 +677,7 @@ function AddPage() {
         : hadBefore
           ? t("add.toast.hadBefore")
           : t("add.toast.savedDiary"),
+      fromOthers ? { description: t("add.toast.fromOthers"), duration: 9_000 } : undefined,
     );
     if (tasted) recomputeTasteProfileSafely(uid, "/add");
     navigate({ to: "/entry/$id", params: { id: entry.id } });
@@ -869,7 +889,7 @@ function AddPage() {
             ))}
           </dl>
           {facts.some((f) => f.guess) && (
-            <p className="mt-3 text-[13px] text-muted-foreground">{t("add.review.guessNote")}</p>
+            <p className="mt-3 text-[13px] text-muted-foreground">{t(modelData && isDoubtful(modelData) ? "add.review.unsureNote" : "add.review.guessNote")}</p>
           )}
           <div className="mt-3 space-y-3">
             {disagreement("country") && (
@@ -1023,7 +1043,9 @@ function AddPage() {
           <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
             <Info size={14} className="mt-0.5 shrink-0" />
             <span>
-              {t("add.photo.inferredNote", { fields: fieldLabelList(inferredFields) })}
+              {modelData && isDoubtful(modelData)
+                ? t("add.review.unsureNote")
+                : t("add.photo.inferredNote", { fields: fieldLabelList(inferredFields) })}
             </span>
           </p>
         )}

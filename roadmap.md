@@ -34,3 +34,4 @@
 - [x] Handwritten redesign, part 11: Vina Bosconia photo, light paper grain, no guessed names on wine lists.
 - [x] Handwritten redesign, part 12: error pages, calmer loading, example rows removed.
 - [x] Label reading: room for the whole answer, and a time limit on the server.
+- [x] Doubtful label readings are shown as guesses; details others typed on a shared wine are flagged.

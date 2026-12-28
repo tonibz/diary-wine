@@ -7,6 +7,7 @@ import { PastedPhoto } from "@/components/diary/PastedPhoto";
 import { useAuth } from "@/lib/auth-context";
 import { countryName } from "@/lib/country-name";
 import { saveRating, useDiary, type DiaryEntry } from "@/lib/diary-entries";
+import { isUnconfirmed } from "@/lib/label-doubt";
 import { formatDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -306,13 +307,11 @@ function Arrow({ back, disabled, label, onClick }: { back?: boolean; disabled: b
 /** `waiting` replaces the rating and the date on a wine that has not been tried yet. */
 export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; drawing: string; waiting?: ReactNode }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const vintage = e.vintage_row;
   const wine = vintage?.wine;
   const name = wine?.name ?? t("diary.untitled");
-  const guessed = (field: string) => {
-    const source = wine?.field_sources?.[field];
-    return source === "inferred" || source === "reference";
-  };
+  const guessed = (field: string) => isUnconfirmed(wine, field, user?.id);
   const facts = [
     { key: "producer", text: wine?.producer === name ? null : wine?.producer },
     { key: wine?.appellation ? "appellation" : "region", text: wine?.appellation ?? wine?.region },
