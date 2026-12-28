@@ -35,7 +35,6 @@ import {
   valuesEquivalent,
   mergeFieldSources,
 } from "@/lib/field-provenance";
-import { fieldLabelList } from "@/lib/field-label";
 import {
   checkAgainstReference,
   recordUserResolution,
@@ -301,12 +300,6 @@ function AddPage() {
     el.focus({ preventScroll: true });
   }
 
-  // Fields the model worked out rather than read — the ones most worth checking.
-  const inferredSet = new Set(inferredFields.map((f) => f.trim().toLowerCase()));
-  const check = (field: string) => {
-    if (referenceValues[field] !== undefined) return t("add.fromWikipedia");
-    return inferredSet.has(field) ? t("add.guessedCheck") : undefined;
-  };
   const disagreement = (field: "wine_type" | "country") =>
     refCheck?.disagreements.find((d) => d.field === field) ?? null;
 
@@ -803,21 +796,16 @@ function AddPage() {
 
   const from = [...new Set([bottle.appellation, bottle.region, countryName(bottle.country, t)])].filter(Boolean).join(", ");
   const facts = [
-    { label: t("add.field.name"), text: bottle.name, guess: !!check("name") },
-    { label: t("add.field.producer"), text: bottle.producer, guess: !!check("producer") },
-    { label: t("add.field.type"), text: wineTypeLabel(bottle.wine_type), guess: !!check("wine_type") },
-    // The country follows from the area, so it is only a guess of its own when there is no area.
-    {
-      label: t("add.review.from"),
-      text: from,
-      guess: bottle.appellation || bottle.region ? !!(check("appellation") || check("region")) : !!check("country"),
-    },
-    { label: t("add.field.vintage"), text: bottle.vintage, guess: !!check("vintage") },
-    { label: t("add.field.grapes"), text: bottle.grapes.join(", "), guess: !!check("grapes") },
+    { label: t("add.field.name"), text: bottle.name },
+    { label: t("add.field.producer"), text: bottle.producer },
+    { label: t("add.field.type"), text: wineTypeLabel(bottle.wine_type) },
+    { label: t("add.review.from"), text: from },
+    { label: t("add.field.vintage"), text: bottle.vintage },
+    { label: t("add.field.grapes"), text: bottle.grapes.join(", ") },
     ...(tasted
       ? [
-          { label: t("add.field.date"), text: tastedFromPhoto ? formatDate(tastedOn) : "", guess: false },
-          { label: t("add.field.place"), text: place, guess: false },
+          { label: t("add.field.date"), text: tastedFromPhoto ? formatDate(tastedOn) : "" },
+          { label: t("add.field.place"), text: place },
         ]
       : []),
   ].filter((f) => f.text);
@@ -890,12 +878,11 @@ function AddPage() {
               >
                 <dt className="w-[78px] flex-none text-[13px] text-muted-foreground">{f.label}</dt>
                 <dd className="min-w-0 flex-1 break-words font-medium">{f.text}</dd>
-                {f.guess && <span className="hand hand-xs flex-none text-primary">{t("entry.book.guess")}</span>}
               </div>
             ))}
           </dl>
-          {facts.some((f) => f.guess) && (
-            <p className="mt-3 text-[13px] text-muted-foreground">{t(modelData && isDoubtful(modelData) ? "add.review.unsureNote" : "add.review.guessNote")}</p>
+          {modelData && isDoubtful(modelData) && (
+            <p className="mt-3 text-[13px] text-muted-foreground">{t("add.review.unsureNote")}</p>
           )}
           <div className="mt-3 space-y-3">
             {disagreement("country") && (
@@ -1045,15 +1032,8 @@ function AddPage() {
             <Loader2 size={16} className="animate-spin" /> {t("add.photo.reading")}
           </p>
         )}
-        {dataSource === "inferred" && inferredFields.length > 0 && !recognising && (
-          <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
-            <Info size={14} className="mt-0.5 shrink-0" />
-            <span>
-              {modelData && isDoubtful(modelData)
-                ? t("add.review.unsureNote")
-                : t("add.photo.inferredNote", { fields: fieldLabelList(inferredFields) })}
-            </span>
-          </p>
+        {modelData && isDoubtful(modelData) && !recognising && (
+          <p className="mt-3 text-xs text-muted-foreground">{t("add.review.unsureNote")}</p>
         )}
       </div>
 
@@ -1064,7 +1044,7 @@ function AddPage() {
         </div>
         <p className="!mt-1 text-xs text-muted-foreground">{t("add.section.requiredHint")}</p>
 
-        <Field label={t("add.field.name")} hint={check("name")} required htmlFor="add-name">
+        <Field label={t("add.field.name")} required htmlFor="add-name">
           <Input
             id="add-name"
             ref={nameRef}
@@ -1079,11 +1059,11 @@ function AddPage() {
             }}
           />
         </Field>
-        <Field label={t("add.field.producer")} hint={check("producer")}><Input value={bottle.producer} onChange={(e) => setBottle({ ...bottle, producer: e.target.value })} /></Field>
-        <Field label={t("add.field.appellation")} hint={check("appellation")}><Input value={bottle.appellation} onChange={(e) => setBottle({ ...bottle, appellation: e.target.value })} /></Field>
+        <Field label={t("add.field.producer")}><Input value={bottle.producer} onChange={(e) => setBottle({ ...bottle, producer: e.target.value })} /></Field>
+        <Field label={t("add.field.appellation")}><Input value={bottle.appellation} onChange={(e) => setBottle({ ...bottle, appellation: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("add.field.region")} hint={check("region")}><Input value={bottle.region} onChange={(e) => setBottle({ ...bottle, region: e.target.value })} /></Field>
-          <Field label={t("add.field.country")} hint={check("country")}><Input value={bottle.country} onChange={(e) => setBottle({ ...bottle, country: e.target.value })} /></Field>
+          <Field label={t("add.field.region")}><Input value={bottle.region} onChange={(e) => setBottle({ ...bottle, region: e.target.value })} /></Field>
+          <Field label={t("add.field.country")}><Input value={bottle.country} onChange={(e) => setBottle({ ...bottle, country: e.target.value })} /></Field>
         </div>
         {disagreement("country") && (
           <Conflict
@@ -1094,8 +1074,8 @@ function AddPage() {
           />
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("add.field.vintage")} hint={check("vintage")}><Input type="number" inputMode="numeric" value={bottle.vintage} onChange={(e) => setBottle({ ...bottle, vintage: e.target.value })} /></Field>
-          <Field label={t("add.field.type")} hint={check("wine_type")}>
+          <Field label={t("add.field.vintage")}><Input type="number" inputMode="numeric" value={bottle.vintage} onChange={(e) => setBottle({ ...bottle, vintage: e.target.value })} /></Field>
+          <Field label={t("add.field.type")}>
             <Select value={bottle.wine_type} onValueChange={(v) => setBottle({ ...bottle, wine_type: v })}>
               <SelectTrigger><SelectValue placeholder={t("add.select.placeholder")} /></SelectTrigger>
               <SelectContent>
@@ -1114,7 +1094,7 @@ function AddPage() {
             onPick={(v) => setBottle({ ...bottle, wine_type: v })}
           />
         )}
-        <Field label={t("add.field.grapes")} hint={check("grapes")}>
+        <Field label={t("add.field.grapes")}>
           <div className="flex flex-wrap gap-1.5 mb-2">
             {bottle.grapes.map((g) => (
               <span key={g} className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-xs">
@@ -1156,7 +1136,7 @@ function AddPage() {
             </div>
           )}
         </Field>
-        <Field label={t("add.field.alcohol")} hint={check("alcohol_percent")}><Input type="number" step="0.1" inputMode="decimal" value={bottle.alcohol_percent} onChange={(e) => setBottle({ ...bottle, alcohol_percent: e.target.value })} /></Field>
+        <Field label={t("add.field.alcohol")}><Input type="number" step="0.1" inputMode="decimal" value={bottle.alcohol_percent} onChange={(e) => setBottle({ ...bottle, alcohol_percent: e.target.value })} /></Field>
       </section>
 
       {tasted ? (

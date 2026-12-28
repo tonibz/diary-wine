@@ -1,6 +1,6 @@
 // @ts-expect-error Bun provides this test module at runtime without installed type declarations.
 import { describe, expect, test } from "bun:test";
-import { guessedFields, isDoubtful, isUnconfirmed, isUsable } from "./label-doubt";
+import { guessedFields, isDoubtful, isTypedByOther, isUsable } from "./label-doubt";
 
 const read = {
   name: "Sainte Magdeleine",
@@ -23,7 +23,11 @@ describe("a reading the model doubts", () => {
     expect(isDoubtful(read)).toBe(true);
     expect(guessedFields(read)).toEqual(["name", "producer", "appellation", "region", "country", "vintage", "wine_type"]);
   });
-  test("a sure one only flags what was worked out", () => {
+  test("only a truly hard photo counts as doubtful", () => {
+    expect(isDoubtful({ confidence: 0.5 })).toBe(true);
+    expect(isDoubtful({ confidence: 0.55 })).toBe(false);
+  });
+  test("a sure one only keeps what was worked out", () => {
     expect(guessedFields({ ...read, confidence: 0.6 })).toEqual(["region", "country", "wine_type"]);
   });
   test("without a name or a producer there is nothing to show", () => {
@@ -36,16 +40,16 @@ describe("a reading the model doubts", () => {
 
 describe("details on a shared wine", () => {
   const wine = { created_by: "ana", field_sources: { grapes: "user", appellation: "label", region: "inferred", vintage: "user" } as const };
-  test("typed by somebody else is a guess, typed by me is not", () => {
-    expect(isUnconfirmed(wine, "grapes", "toni")).toBe(true);
-    expect(isUnconfirmed(wine, "grapes", "ana")).toBe(false);
+  test("typed by somebody else is marked, typed by me is not", () => {
+    expect(isTypedByOther(wine, "grapes", "toni")).toBe(true);
+    expect(isTypedByOther(wine, "grapes", "ana")).toBe(false);
   });
-  test("read off a label is not, worked out always is", () => {
-    expect(isUnconfirmed(wine, "appellation", "toni")).toBe(false);
-    expect(isUnconfirmed(wine, "region", "ana")).toBe(true);
+  test("read off a label or worked out is not marked", () => {
+    expect(isTypedByOther(wine, "appellation", "toni")).toBe(false);
+    expect(isTypedByOther(wine, "region", "toni")).toBe(false);
   });
   test("the year is mine, and nobody signed in flags nothing extra", () => {
-    expect(isUnconfirmed(wine, "vintage", "toni")).toBe(false);
-    expect(isUnconfirmed(wine, "grapes", null)).toBe(false);
+    expect(isTypedByOther(wine, "vintage", "toni")).toBe(false);
+    expect(isTypedByOther(wine, "grapes", null)).toBe(false);
   });
 });

@@ -37,3 +37,4 @@
 - [x] Doubtful label readings are shown as guesses; details others typed on a shared wine are flagged.
 - [x] Type and region on a wine's page, guesses marked with a small question mark, impossible years stopped.
 - [x] Landing example without guess marks, new caption.
+- [x] Guess marks removed from scans and saved pages; one line for photos that are truly hard to read.

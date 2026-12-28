@@ -7,7 +7,7 @@ import { PastedPhoto } from "@/components/diary/PastedPhoto";
 import { useAuth } from "@/lib/auth-context";
 import { countryName } from "@/lib/country-name";
 import { saveRating, useDiary, type DiaryEntry } from "@/lib/diary-entries";
-import { isUnconfirmed } from "@/lib/label-doubt";
+import { isTypedByOther } from "@/lib/label-doubt";
 import { wineTypeLabel } from "@/lib/wine-type";
 import { formatDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -312,20 +312,20 @@ export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; dr
   const vintage = e.vintage_row;
   const wine = vintage?.wine;
   const name = wine?.name ?? t("diary.untitled");
-  const guessed = (field: string) => isUnconfirmed(wine, field, user?.id);
+  const typedByOther = (field: string) => isTypedByOther(wine, field, user?.id);
   const area = [...new Set([wine?.appellation, wine?.region])].filter(Boolean);
   const facts = [
-    { key: "producer", text: wine?.producer === name ? null : wine?.producer, guess: guessed("producer") },
-    { key: "wine_type", text: wineTypeLabel(wine?.wine_type), guess: guessed("wine_type") },
+    { key: "producer", text: wine?.producer === name ? null : wine?.producer, marked: typedByOther("producer") },
+    { key: "wine_type", text: wineTypeLabel(wine?.wine_type), marked: typedByOther("wine_type") },
     {
       key: "area",
       text: area.join(", "),
-      guess: (!!wine?.appellation && guessed("appellation")) || (!!wine?.region && guessed("region")),
+      marked: (!!wine?.appellation && typedByOther("appellation")) || (!!wine?.region && typedByOther("region")),
     },
-    // The country follows from the area, so only the other guesses are worth flagging.
-    { key: "country", text: countryName(wine?.country, t), guess: false },
-    { key: "grapes", text: wine?.grapes?.join(", "), guess: guessed("grapes") },
-    { key: "vintage", text: vintage?.vintage, guess: guessed("vintage") },
+    // The country follows from the area, so it needs no mark of its own.
+    { key: "country", text: countryName(wine?.country, t), marked: false },
+    { key: "grapes", text: wine?.grapes?.join(", "), marked: typedByOther("grapes") },
+    { key: "vintage", text: vintage?.vintage, marked: typedByOther("vintage") },
   ].filter((f) => f.text);
   const company = e.company ? t("entry.book.with", { name: e.company }) : null;
 
@@ -339,11 +339,10 @@ export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; dr
           {facts.map((f, i) => (
             <li key={f.key} className={cn("break-words", i === 0 && "font-semibold")}>
               {f.text}
-              {/* The add screen says "a guess?" in full, to be checked there. Here a small mark is enough. */}
-              {f.guess && (
-                <span title={t("entry.book.guess")} className="hand hand-xs whitespace-nowrap font-normal text-primary">
+              {f.marked && (
+                <span title={t("entry.book.typedByOther")} className="hand hand-xs whitespace-nowrap font-normal text-primary">
                   <span aria-hidden="true">{String.fromCharCode(160)}?</span>
-                  <span className="sr-only"> {t("entry.book.guess")}</span>
+                  <span className="sr-only"> {t("entry.book.typedByOther")}</span>
                 </span>
               )}
             </li>

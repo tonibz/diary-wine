@@ -10,7 +10,7 @@
     "freeToStart": "Free to start",
     "hero": {
       "title": "Remember every wine you loved",
-      "text": "Take a photo of the bottle. Wine Diary reads the label and pastes it on a page of your diary."
+      "text": "Take a photo of the bottle and it's in your diary. At a restaurant, scan the wine list and it circles what to order, based on the wines you loved."
     },
     "example": {
       "label": "Example",
@@ -20,7 +20,7 @@
       "type": "Type",
       "typeValue": "Red",
       "grape": "Grape",
-      "caption": "Seconds later it's on the page, with the producer, the place, the year and the grape. Later, scan a restaurant wine list and it circles what to order, based on the wines you loved.",
+      "caption": "Seconds later it's on the page, with the producer, the place, the year and the grape.",
       "photoAlt": "Label of a bottle of Viña Bosconia 2004"
     },
     "list": {
@@ -184,7 +184,7 @@
       "backToSearch": "Back to search",
       "previous": "Previous wine",
       "next": "Next wine",
-      "guess": "a guess?",
+      "typedByOther": "typed by someone else",
       "addNote": "Write something",
       "with": "with {{name}}",
       "photoOf": "Photo of {{name}}",
@@ -213,8 +213,6 @@
       "restored": "We kept your unsaved wine.",
       "startOver": "Start over"
     },
-    "fromWikipedia": "From Wikipedia",
-    "guessedCheck": "Guessed, check it",
     "optional": "Optional",
     "status": {
       "tasted": "I tasted this",
@@ -228,7 +226,6 @@
       "backLabel": "Back label",
       "backHint": "Add the back label too: it usually carries the alcohol and the grapes.",
       "reading": "Reading the label…",
-      "inferredNote": "Worked out from the appellation rather than read off the label: {{fields}}. Worth checking.",
       "remove": "Remove this photo"
     },
     "bulk": {
@@ -318,7 +315,7 @@
       "nameRequired": "A name is needed, even a rough one.",
       "oddYear": "{{year}} doesn't look like a year. Fix it or leave it empty.",
       "hadBefore": "You've had this before. Added as a new tasting.",
-      "fromOthers": "Someone had already added this wine, so its page uses their name and details. Check the ones with a question mark.",
+      "fromOthers": "Someone had already added this wine, so its page uses their name and details. A question mark means they typed it by hand.",
       "saveFailed": "Save failed"
     },
     "readingFailed": "Could not read the uploaded photo",
@@ -326,8 +323,7 @@
     "review": {
       "title": "Is this the one?",
       "from": "From",
-      "unsureNote": "This photo was hard to read, so all of it is a guess. Check it before you save.",
-      "guessNote": "The label doesn't say the parts marked as a guess. I worked them out, so check them.",
+      "unsureNote": "This photo was hard to read, so give it a quick look.",
       "change": "Change or add something",
       "paste": "Paste it in my diary",
       "notThis": "Not this one",
@@ -388,7 +384,6 @@
       "defaultSideReason": "This looks like the back of a bottle.",
       "looseBackHint": "Pair it with its front, or mark it as a front label.",
       "failedFallback": "Couldn't read this one.",
-      "confidence": "{{value}}% sure",
       "fromPhoto": "from the photo",
       "discard": "Discard",
       "rereading": "Reading it again…",

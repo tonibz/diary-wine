@@ -30,6 +30,7 @@ import {
 } from "@/lib/bulk-import";
 import { isLooseBack, isSavable, saveBatch, type BatchResult } from "@/lib/bulk-save";
 import { isPossibleYear } from "@/lib/wine-year";
+import { isDoubtful, isUsable } from "@/lib/label-doubt";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -472,22 +473,11 @@ function BulkPage() {
   const visible = useMemo(() => items.filter((i) => !i.discarded && !i.pairedIntoId), [items]);
   const groups = useMemo(() => {
     const byConf = (a: BulkItem, b: BulkItem) => (a.confidence ?? -1) - (b.confidence ?? -1);
-    const readable = visible.filter((i) => !isLooseBack(i));
+    const isRead = (i: BulkItem) => !isLooseBack(i) && i.status === "done" && (!i.modelData || isUsable(i.modelData));
     return {
-      good: readable.filter((i) => i.status === "done" && (i.confidence ?? 0) >= 0.8).sort(byConf),
-      check: readable
-        .filter((i) => i.status === "done" && (i.confidence ?? 0) >= 0.6 && (i.confidence ?? 0) < 0.8)
-        .sort(byConf),
-      bad: visible
-        .filter(
-          (i) =>
-            isLooseBack(i) ||
-            i.status === "failed" ||
-            i.status === "pending" ||
-            i.status === "processing" ||
-            (i.status === "done" && (i.confidence ?? 0) < 0.6),
-        )
-        .sort(byConf),
+      good: visible.filter((i) => isRead(i) && !isDoubtful(i)).sort(byConf),
+      check: visible.filter((i) => isRead(i) && isDoubtful(i)).sort(byConf),
+      bad: visible.filter((i) => !isRead(i)).sort(byConf),
     };
   }, [visible]);
 
@@ -865,10 +855,12 @@ function Row({
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {looseBack
               ? t("bulk.row.looseBackHint")
-              : item.status === "failed"
-                ? item.error ?? t("bulk.row.failedFallback")
-                : t("bulk.row.confidence", { value: Math.round((item.confidence ?? 0) * 100) })}
-            {!looseBack && item.dateFromPhoto && `, ${formatDate(item.tastedOn)} ${t("bulk.row.fromPhoto")}`}
+              : [
+                  item.status === "failed" ? (item.error ?? t("bulk.row.failedFallback")) : null,
+                  item.dateFromPhoto ? `${formatDate(item.tastedOn)} ${t("bulk.row.fromPhoto")}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
           </p>
         </button>
         <button
