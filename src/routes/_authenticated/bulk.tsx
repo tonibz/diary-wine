@@ -29,6 +29,7 @@ import {
   resetStorageReport,
 } from "@/lib/bulk-import";
 import { isLooseBack, isSavable, saveBatch, type BatchResult } from "@/lib/bulk-save";
+import { isPossibleYear } from "@/lib/wine-year";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -498,6 +499,11 @@ function BulkPage() {
     if (savingRef.current) return;
     if (!savable.length) {
       toast.error(t("bulk.toast.nameFirst"));
+      return;
+    }
+    const oddYear = savable.find((i) => !isPossibleYear(i.fields.vintage));
+    if (oddYear) {
+      toast.error(t("bulk.toast.oddYear", { year: oddYear.fields.vintage, name: oddYear.fields.name }));
       return;
     }
     savingRef.current = true;

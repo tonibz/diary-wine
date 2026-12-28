@@ -70,6 +70,7 @@ import { wineTypeLabel, wineTypeOptions } from "@/lib/wine-type";
 import { i18next } from "@/i18n";
 import type { LabelPairInput } from "@/lib/label-similarity";
 import { guessedFields, isDoubtful, isUsable } from "@/lib/label-doubt";
+import { isPossibleYear } from "@/lib/wine-year";
 import { useAuth } from "@/lib/auth-context";
 import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
 import { clearAddDraft, readAddDraft, writeAddDraft, type AddDraft } from "@/lib/add-draft";
@@ -689,6 +690,11 @@ function AddPage() {
       toast.error(t("add.toast.nameRequired"));
       setNameInvalid(true);
       focusName();
+      return;
+    }
+    if (!isPossibleYear(bottle.vintage)) {
+      toast.error(t("add.toast.oddYear", { year: bottle.vintage }));
+      setFormOpen(true);
       return;
     }
     savingRef.current = true;

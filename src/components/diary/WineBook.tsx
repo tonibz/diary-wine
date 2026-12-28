@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { countryName } from "@/lib/country-name";
 import { saveRating, useDiary, type DiaryEntry } from "@/lib/diary-entries";
 import { isUnconfirmed } from "@/lib/label-doubt";
+import { wineTypeLabel } from "@/lib/wine-type";
 import { formatDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -312,12 +313,19 @@ export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; dr
   const wine = vintage?.wine;
   const name = wine?.name ?? t("diary.untitled");
   const guessed = (field: string) => isUnconfirmed(wine, field, user?.id);
+  const area = [...new Set([wine?.appellation, wine?.region])].filter(Boolean);
   const facts = [
-    { key: "producer", text: wine?.producer === name ? null : wine?.producer },
-    { key: wine?.appellation ? "appellation" : "region", text: wine?.appellation ?? wine?.region },
-    { key: "country", text: countryName(wine?.country, t) },
-    { key: "grapes", text: wine?.grapes?.join(", ") },
-    { key: "vintage", text: vintage?.vintage },
+    { key: "producer", text: wine?.producer === name ? null : wine?.producer, guess: guessed("producer") },
+    { key: "wine_type", text: wineTypeLabel(wine?.wine_type), guess: guessed("wine_type") },
+    {
+      key: "area",
+      text: area.join(", "),
+      guess: (!!wine?.appellation && guessed("appellation")) || (!!wine?.region && guessed("region")),
+    },
+    // The country follows from the area, so only the other guesses are worth flagging.
+    { key: "country", text: countryName(wine?.country, t), guess: false },
+    { key: "grapes", text: wine?.grapes?.join(", "), guess: guessed("grapes") },
+    { key: "vintage", text: vintage?.vintage, guess: guessed("vintage") },
   ].filter((f) => f.text);
   const company = e.company ? t("entry.book.with", { name: e.company }) : null;
 
@@ -331,9 +339,12 @@ export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; dr
           {facts.map((f, i) => (
             <li key={f.key} className={cn("break-words", i === 0 && "font-semibold")}>
               {f.text}
-              {/* The country follows from the area, so only the other guesses are worth flagging. */}
-              {f.key !== "country" && guessed(f.key) && (
-                <span className="hand hand-xs mt-0.5 block font-normal text-primary">{t("entry.book.guess")}</span>
+              {/* The add screen says "a guess?" in full, to be checked there. Here a small mark is enough. */}
+              {f.guess && (
+                <span title={t("entry.book.guess")} className="hand hand-xs whitespace-nowrap font-normal text-primary">
+                  <span aria-hidden="true">{String.fromCharCode(160)}?</span>
+                  <span className="sr-only"> {t("entry.book.guess")}</span>
+                </span>
               )}
             </li>
           ))}

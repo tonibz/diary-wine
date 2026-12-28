@@ -35,3 +35,4 @@
 - [x] Handwritten redesign, part 12: error pages, calmer loading, example rows removed.
 - [x] Label reading: room for the whole answer, and a time limit on the server.
 - [x] Doubtful label readings are shown as guesses; details others typed on a shared wine are flagged.
+- [x] Type and region on a wine's page, guesses marked with a small question mark, impossible years stopped.

@@ -316,8 +316,9 @@
       "savedDiary": "Saved to your diary.",
       "savedWishlist": "Added to your list to try.",
       "nameRequired": "A name is needed, even a rough one.",
+      "oddYear": "{{year}} doesn't look like a year. Fix it or leave it empty.",
       "hadBefore": "You've had this before. Added as a new tasting.",
-      "fromOthers": "Someone had already added this wine, so its page uses their name and details. Check the ones marked as a guess.",
+      "fromOthers": "Someone had already added this wine, so its page uses their name and details. Check the ones with a question mark.",
       "saveFailed": "Save failed"
     },
     "readingFailed": "Could not read the uploaded photo",
@@ -435,6 +436,7 @@
     "toast": {
       "resumed": "Picked up where you left off.",
       "nameFirst": "Give at least one of them a name first.",
+      "oddYear": "{{name}} has {{year}} as its year. Fix it or leave it empty.",
       "rereadFailed": "Couldn't re-read that bottle.",
       "saved_one": "Added {{count}} wine to your diary.",
       "saved_other": "Added {{count}} wines to your diary.",
@@ -446,7 +448,7 @@
       "uploadFailed": "Couldn't upload this photo",
       "readFailed": "Couldn't read this photo",
       "sortTimeout": "Sorting front and back labels took too long",
-      "notSaved": "Not saved yet. Check your connection and save again."
+      "notSaved": "Not saved yet, but nothing is lost. Try saving again."
     },
     "photoGone": "That photo is no longer available",
     "photoTimeout": "Reading that photo took too long"

@@ -316,8 +316,9 @@
       "savedDiary": "Guardado en tu diario.",
       "savedWishlist": "Añadido a tu lista de por probar.",
       "nameRequired": "Hace falta un nombre, aunque sea aproximado.",
+      "oddYear": "{{year}} no parece un año. Corrígelo o déjalo vacío.",
       "hadBefore": "Ya lo habías probado. Añadido como una cata nueva.",
-      "fromOthers": "Alguien ya había añadido este vino, así que su página usa ese nombre y esos datos. Comprueba los marcados con «¿seguro?».",
+      "fromOthers": "Alguien ya había añadido este vino, así que su página usa ese nombre y esos datos. Comprueba los que llevan un signo de interrogación.",
       "saveFailed": "No se pudo guardar"
     },
     "readingFailed": "No he podido leer la foto que has subido",
@@ -435,6 +436,7 @@
     "toast": {
       "resumed": "Sigo donde lo dejaste.",
       "nameFirst": "Ponle nombre al menos a uno.",
+      "oddYear": "{{name}} tiene {{year}} como añada. Corrígela o déjala vacía.",
       "rereadFailed": "No he podido volver a leer esa botella.",
       "saved_one": "He añadido {{count}} vino a tu diario.",
       "saved_other": "He añadido {{count}} vinos a tu diario.",
@@ -446,7 +448,7 @@
       "uploadFailed": "No he podido subir esta foto",
       "readFailed": "No he podido leer esta foto",
       "sortTimeout": "He tardado demasiado ordenando frontales y contraetiquetas",
-      "notSaved": "Aún no se ha guardado. Comprueba la conexión y vuelve a guardar."
+      "notSaved": "Aún no se ha guardado, pero no se ha perdido nada. Prueba a guardar otra vez."
     },
     "photoGone": "Esa foto ya no está disponible",
     "photoTimeout": "He tardado demasiado en leer esa foto"
