@@ -39,3 +39,4 @@
 - [x] Landing example without guess marks, new caption.
 - [x] Guess marks removed from scans and saved pages; one line for photos that are truly hard to read.
 - [x] Prices on the landing list example show a currency.
+- [x] US dollars show as $, not US$.

@@ -67,6 +67,8 @@ export function formatMoney(
     return new Intl.NumberFormat(activeLocale(), {
       style: "currency",
       currency: cur,
+      // "$71", not "US$71". Other dollars (CA$, A$) keep their prefix so they can't be confused.
+      currencyDisplay: cur === "USD" ? "narrowSymbol" : "symbol",
       maximumFractionDigits: Number.isInteger(n) ? 0 : 2,
     }).format(n);
   } catch {
