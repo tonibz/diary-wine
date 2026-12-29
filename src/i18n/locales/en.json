@@ -81,7 +81,7 @@
     "main": "Main"
   },
   "diary": {
-    "metaTitle": "My Diary — Wine Diary",
+    "metaTitle": "My Diary | Wine Diary",
     "metaDescription": "Every wine you have logged, most recent first.",
     "metaOgTitle": "My Diary",
     "metaOgDescription": "Every wine you have logged.",
@@ -123,7 +123,7 @@
     "untilPicks_other": "Rate {{count}} more wines and I'll pick from wine lists by your own taste."
   },
   "entry": {
-    "metaTitle": "This bottle — Wine Diary",
+    "metaTitle": "This bottle | Wine Diary",
     "metaDescription": "Everything you noted down about this bottle.",
     "starsCount_one": "{{count}} glass",
     "starsCount_other": "{{count}} glasses",
@@ -617,7 +617,7 @@
       }
     },
     "scan": {
-      "metaTitle": "Scan a wine list — Wine Diary",
+      "metaTitle": "Scan a wine list | Wine Diary",
       "metaDescription": "Photograph a restaurant wine list and see which wines match your taste.",
       "metaOgTitle": "Scan a wine list",
       "metaOgDescription": "See which wines on the list you'd probably like.",

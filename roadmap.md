@@ -41,3 +41,4 @@
 - [x] Prices on the landing list example show a currency.
 - [x] US dollars show as $, not US$.
 - [x] First minute: camera in one tap, photo library and wine list as other ways in, and picks by style until five wines are rated.
+- [x] Link preview image, tab icon and home-screen icon.

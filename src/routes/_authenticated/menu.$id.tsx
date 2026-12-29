@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_authenticated/menu/$id")({
   head: () => ({
     meta: [
-      { title: "Wine list — Wine Diary" },
+      { title: "Wine list | Wine Diary" },
       { name: "description", content: "What to order from this restaurant's wine list." },
       { property: "og:title", content: "Wine list" },
       { property: "og:description", content: "What to order from this wine list." },

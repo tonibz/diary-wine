@@ -78,21 +78,32 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+/** What a link to the app shows in a chat. Full address: chat apps don't resolve relative ones. */
+const SHARE_IMAGE = "https://diary.wine/og-wine-diary.jpg";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Wine Diary — Your personal wine log" },
+      { title: "Wine Diary" },
       { name: "description", content: "Keep a personal log of the wines you try, learn what you like, and decide what to order next." },
       { property: "og:title", content: "Wine Diary" },
       { property: "og:description", content: "A warm, personal notebook for the wines you taste." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: SHARE_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Remember every wine you loved. A bottle of Viña Bosconia pasted on a diary page." },
+      { name: "twitter:image", content: SHARE_IMAGE },
+      { name: "apple-mobile-web-app-title", content: "Wine Diary" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.ico?v=2", type: "image/x-icon" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=Nothing+You+Could+Do&display=swap" },

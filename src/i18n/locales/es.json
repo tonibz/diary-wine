@@ -81,7 +81,7 @@
     "main": "Principal"
   },
   "diary": {
-    "metaTitle": "Mi diario — Wine Diary",
+    "metaTitle": "Mi diario | Wine Diary",
     "metaDescription": "Todos los vinos que has apuntado, del más reciente al primero.",
     "metaOgTitle": "Mi diario",
     "metaOgDescription": "Todos los vinos que has apuntado.",
@@ -123,7 +123,7 @@
     "untilPicks_other": "Puntúa {{count}} vinos más y elegiré en las cartas según tu gusto."
   },
   "entry": {
-    "metaTitle": "Esta botella — Wine Diary",
+    "metaTitle": "Esta botella | Wine Diary",
     "metaDescription": "Todo lo que apuntaste sobre esta botella.",
     "starsCount_one": "{{count}} copa",
     "starsCount_other": "{{count}} copas",
@@ -617,7 +617,7 @@
       }
     },
     "scan": {
-      "metaTitle": "Escanear una carta de vinos — Wine Diary",
+      "metaTitle": "Escanear una carta de vinos | Wine Diary",
       "metaDescription": "Fotografía la carta de vinos de un restaurante y descubre qué vinos encajan con tu gusto.",
       "metaOgTitle": "Escanear una carta de vinos",
       "metaOgDescription": "Descubre qué vinos de la carta te gustarían.",
