@@ -34,6 +34,7 @@ import { createStageTimer } from "@/lib/stage-timer";
 import { SignedOutError } from "@/lib/session-guard";
 import { formatDate, formatMoney } from "@/lib/format";
 import { wineTypeLabel } from "@/lib/wine-type";
+import { MOODS, moodOf, pickForMood, type Mood } from "@/lib/wine-mood";
 import { CURRENCY_OPTIONS, currencyForCountry } from "@/lib/currency";
 
 
@@ -96,6 +97,8 @@ export function MenuResults({
   // Not offered on short lists.
   const [colour, setColour] = useState("all");
   const [limit, setLimit] = useState("any");
+  // Asked only while the diary is too short to know their taste.
+  const [chosenMood, setChosenMood] = useState<Mood | null>(null);
   const [query, setQuery] = useState("");
   const [unfolded, setUnfolded] = useState<string[]>([]);
   // Lines the photo cut off: fixed here, or discarded, before they count as wines.
@@ -238,7 +241,38 @@ export function MenuResults({
     [readable],
   );
 
-  const list = scored ?? baseScored;
+  const plain = scored ?? baseScored;
+  const askMood = scored != null && !failed && !enoughData;
+  /** What each wine is usually like, for those it could suggest at this price. */
+  const moods = useMemo(() => {
+    const of = new Map<string, Mood>();
+    if (!askMood) return of;
+    for (const s of plain) {
+      const { id, parsed_name, raw_text, section_heading, page_heading, price } = s.item;
+      if (ALCOHOL_FREE.test(`${section_heading} ${page_heading} ${raw_text}`)) continue;
+      if (limit !== "any" && (price == null || Number(price) > Number(limit))) continue;
+      const found = moodOf({ wine_type: s.wine_type, grapes: s.grapes, text: `${parsed_name} ${raw_text} ${section_heading}` });
+      if (found) of.set(id, found);
+    }
+    return of;
+  }, [plain, askMood, limit]);
+  const moodChoices = MOODS.filter((m) => [...moods.values()].includes(m));
+  const mood = chosenMood && moodChoices.includes(chosenMood) ? chosenMood : null;
+  /** While they haven't rated enough, a line can only say what this kind of wine is usually like. */
+  const list = useMemo(
+    () =>
+      askMood
+        ? plain.map((s) => {
+            const grape = s.grapes.length === 1 ? s.grapes[0] : "";
+            const reason =
+              mood && moods.get(s.item.id) === mood
+                ? [grape, t(`menu.mood.why.${mood}`)].filter(Boolean).join(": ")
+                : null;
+            return { ...s, reason };
+          })
+        : plain,
+    [plain, askMood, mood, moods, t],
+  );
 
   const guided = list.length > SHORT_LIST;
   const long = list.length > LONG_LIST;
@@ -268,7 +302,16 @@ export function MenuResults({
   /** Up to three wines to suggest, best first. None while the diary says too little. */
   const picks = useMemo(
     () =>
-      enoughData && scored
+      mood
+        ? pickForMood(
+            fitting.filter(({ item }) => moods.get(item.id) === mood),
+            (s) => ({
+              price: s.item.price == null ? null : Number(s.item.price),
+              grape: (s.grapes[0] ?? "").toLowerCase(),
+            }),
+            guided ? MAX_RECOMMENDATIONS : Math.ceil(fitting.length / 4),
+          )
+      : enoughData && scored
         ? fitting
             .filter((s) => !s.diary && s.reason && s.score >= MIN_RECOMMEND_SCORE)
             .filter(({ item }) => !ALCOHOL_FREE.test(`${item.section_heading} ${item.page_heading} ${item.raw_text}`))
@@ -284,7 +327,7 @@ export function MenuResults({
             // Marking half of a short list would say nothing.
             .slice(0, guided ? MAX_RECOMMENDATIONS : Math.ceil(fitting.length / 4))
         : [],
-    [scored, fitting, guided, enoughData],
+    [scored, fitting, guided, enoughData, mood, moods],
   );
 
   const words = long ? foldSearch(query).trim().split(/\s+/).filter(Boolean) : [];
@@ -521,10 +564,23 @@ export function MenuResults({
             </Button>
           </div>
         )}
-        {!scoring && !failed && !enoughData && (
+        {askMood && moodChoices.length > 0 && (
           <div className="mt-5">
-            <p className="hand hand-sm">{t("menu.results.notEnoughTitle")}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{t("menu.results.notEnoughHint")}</p>
+            <p className="hand hand-md">{t("menu.mood.title")}</p>
+            <div className="mt-1.5">
+              <InkChoice
+                label={t("menu.mood.title")}
+                value={mood ?? ""}
+                onChange={(m) => {
+                  setChosenMood(m === "" || m === mood ? null : m);
+                  setOpenId(null);
+                }}
+                options={moodChoices.map((m) => ({ value: m, label: t(`menu.mood.${m}`) }))}
+              />
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {t("menu.mood.hint", { count: Math.max(1, MIN_RATED_FOR_SUGGESTIONS - (ratedCount ?? 0)) })}
+            </p>
           </div>
         )}
         {!scoring && !failed && enoughData && picks.length === 0 && fitting.length > 0 && (
@@ -535,7 +591,7 @@ export function MenuResults({
       {guided && (
         <>
           <div className="mt-3 text-[15px]">
-            {colours.length > 1 && (
+            {colours.length > 1 && !(askMood && moodChoices.length > 0) && (
               <InkChoice
                 label={t("add.field.type")}
                 value={colour}
@@ -563,7 +619,7 @@ export function MenuResults({
           </div>
           {picks.length > 0 && (
             <section className="mt-6">
-              <h2 className="hand hand-sm mb-2">{t("menu.results.long.picks")}</h2>
+              <h2 className="hand hand-sm mb-2">{t(mood ? "menu.mood.picks" : "menu.results.long.picks")}</h2>
               <ul>
                 {picks.map((s) => (
                   <Fragment key={s.item.id}>

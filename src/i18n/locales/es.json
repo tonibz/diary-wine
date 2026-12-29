@@ -113,9 +113,14 @@
     "allWines_one": "Todos ({{count}} vino)",
     "allWines_other": "Los {{count}} vinos",
     "firstWine": "Aquí va tu primer vino",
-    "firstHint": "Haz una foto de una botella. Leo la etiqueta y la pongo en la página.",
+    "firstHint": "Haz una foto a una botella y en segundos está en esta página.",
     "scanBottle": "Escanear una botella",
-    "usePhotos": "Usar fotos que ya tengo"
+    "usePhotos": "Elegir una de mis fotos",
+    "noBottle": "¿No tienes una botella a mano? Seguro que hay alguna en tus fotos.",
+    "atRestaurant": "¿Estás en un restaurante?",
+    "scanList": "Escanear la carta de vinos",
+    "untilPicks_one": "Puntúa 1 vino más y elegiré en las cartas según tu gusto.",
+    "untilPicks_other": "Puntúa {{count}} vinos más y elegiré en las cartas según tu gusto."
   },
   "entry": {
     "metaTitle": "Esta botella — Wine Diary",
@@ -540,8 +545,6 @@
       "couldntScore": "No he podido calcularlo; abajo tienes la carta entera.",
       "signInAgain": "Vuelve a iniciar sesión para ver las sugerencias.",
       "retry": "Probar otra vez",
-      "notEnoughTitle": "Todavía no conozco tu gusto",
-      "notEnoughHint": "Puntúa unos vinos más en tu diario y podré sugerirte cosas de cartas como esta.",
       "youWouldLikeThese": "Esto te gustaría",
       "basedOnRated_one": "A partir de {{count}} vino que has puntuado",
       "basedOnRated_other": "A partir de {{count}} vinos que has puntuado",
@@ -704,6 +707,28 @@
       "tryAgain": "Probar otra vez",
       "loadTimeout": "He tardado demasiado en cargar esa carta",
       "loadFailed": "No he podido cargar esa carta"
+    },
+    "mood": {
+      "title": "¿Qué te apetece?",
+      "hint_one": "Puntúa 1 vino más y elegiré según tu gusto.",
+      "hint_other": "Puntúa {{count}} vinos más y elegiré según tu gusto.",
+      "picks": "Yo pediría uno de estos",
+      "lightRed": "Tinto ligero",
+      "boldRed": "Tinto con cuerpo",
+      "crispWhite": "Blanco fresco",
+      "richWhite": "Blanco con cuerpo",
+      "bubbles": "Burbujas",
+      "rose": "Rosado",
+      "orange": "Naranja",
+      "why": {
+        "lightRed": "suele ser ligero y fácil de beber",
+        "boldRed": "suele tener cuerpo",
+        "crispWhite": "suele ser fresco y ligero",
+        "richWhite": "suele ser redondo y con cuerpo",
+        "bubbles": "las burbujas van con casi todo",
+        "rose": "suele ser fresco y va bien con la comida",
+        "orange": "un blanco hecho como un tinto, con más carácter"
+      }
     }
   },
   "auth": {

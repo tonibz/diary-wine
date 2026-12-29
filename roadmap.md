@@ -40,3 +40,4 @@
 - [x] Guess marks removed from scans and saved pages; one line for photos that are truly hard to read.
 - [x] Prices on the landing list example show a currency.
 - [x] US dollars show as $, not US$.
+- [x] First minute: camera in one tap, photo library and wine list as other ways in, and picks by style until five wines are rated.

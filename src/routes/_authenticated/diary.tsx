@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useRef, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
 import { ErrorState } from "@/components/ErrorState";
@@ -7,6 +7,8 @@ import { StarRating } from "@/components/StarRating";
 import { PastedPhoto } from "@/components/diary/PastedPhoto";
 import { useDiary, wineSubtitle, type DiaryEntry } from "@/lib/diary-entries";
 import { formatDate, formatMonth, toDate } from "@/lib/format";
+import { holdPhoto } from "@/lib/held-photo";
+import { MIN_RATED_FOR_SUGGESTIONS } from "@/lib/menu-recommend";
 import { i18next } from "@/i18n";
 
 /** The page shows the latest pages of the diary; everything else is one tap away in search. */
@@ -39,7 +41,7 @@ function DiaryPage() {
   const { t } = useTranslation();
   const { entries, error, reload } = useDiary();
 
-  const { months, wines, since } = useMemo(() => {
+  const { months, wines, since, toRate } = useMemo(() => {
     const groups: Array<{ key: string; label: string; entries: DiaryEntry[] }> = [];
     const all = entries ?? [];
     for (const e of all.slice(0, SHOWN)) {
@@ -51,6 +53,7 @@ function DiaryPage() {
     return {
       months: groups,
       wines: new Set(all.map((e) => e.vintage_row?.id ?? e.id)).size,
+      toRate: MIN_RATED_FOR_SUGGESTIONS - all.filter((e) => (e.rating ?? 0) > 0).length,
       since: all.reduce((min, e) => (e.created_at < min ? e.created_at : min), all[0]?.created_at ?? ""),
     };
   }, [entries]);
@@ -81,6 +84,9 @@ function DiaryPage() {
         <p className="mt-3.5 text-muted-foreground">
           {t("diary.winesSince", { count: wines, month: monthLabel(since) })}
         </p>
+        {toRate > 0 && (
+          <p className="hand mt-3 max-w-[235px] pb-6 text-[1.0625rem] leading-snug text-primary">{t("diary.untilPicks", { count: toRate })}</p>
+        )}
         <img src="/ink/candle.svg" alt="" className="absolute right-6 top-14 h-[140px] max-[359px]:top-[92px] max-[359px]:h-[96px]" />
       </header>
 
@@ -153,26 +159,44 @@ function DiaryCard({ entry: e, eager }: { entry: DiaryEntry; eager: boolean }) {
 /** What someone sees before their first wine. */
 function FirstPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const camera = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
+  const onPicked = (e: ChangeEvent<HTMLInputElement>) => {
+    const photo = e.target.files?.[0];
+    e.target.value = "";
+    if (!photo) return;
+    holdPhoto(photo);
+    void navigate({ to: "/add" });
+  };
   return (
     <div className="relative px-6 pb-6 pt-14">
       <SettingsLink />
       <DiaryTitle />
       <div className="mt-11 flex h-[300px] items-end justify-between">
-        <Link
-          to="/add"
-          className="ml-1.5 flex h-[270px] w-[208px] -rotate-[2.5deg] items-center border-[1.5px] border-dashed border-ink-line px-6"
+        <button
+          type="button"
+          onClick={() => camera.current?.click()}
+          className="ml-1.5 flex h-[270px] w-[208px] -rotate-[2.5deg] items-center border-[1.5px] border-dashed border-ink-line px-6 text-left"
         >
           <span className="hand hand-md">{t("diary.firstWine")}</span>
-        </Link>
+        </button>
         <img src="/ink/candle.svg" alt="" className="h-[232px]" />
       </div>
       <p className="mt-8 max-w-[300px]">{t("diary.firstHint")}</p>
-      <Link to="/add" className="btn-ink mt-6">
+      <button type="button" onClick={() => camera.current?.click()} className="btn-ink mt-6 w-full">
         {t("diary.scanBottle")}
-      </Link>
-      <Link to="/bulk" className="mt-1 grid h-11 place-items-center font-medium">
+      </button>
+      <p className="mt-7 max-w-[300px]">{t("diary.noBottle")}</p>
+      <button type="button" onClick={() => library.current?.click()} className="h-11 font-medium underline underline-offset-4">
         {t("diary.usePhotos")}
+      </button>
+      <p className="mt-4 max-w-[300px]">{t("diary.atRestaurant")}</p>
+      <Link to="/menu" className="inline-grid h-11 place-items-center font-medium underline underline-offset-4">
+        {t("diary.scanList")}
       </Link>
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
+      <input ref={library} type="file" accept="image/*" className="hidden" onChange={onPicked} />
     </div>
   );
 }

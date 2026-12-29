@@ -70,6 +70,7 @@ import { i18next } from "@/i18n";
 import type { LabelPairInput } from "@/lib/label-similarity";
 import { guessedFields, isDoubtful, isUsable } from "@/lib/label-doubt";
 import { isPossibleYear } from "@/lib/wine-year";
+import { takeHeldPhoto } from "@/lib/held-photo";
 import { useAuth } from "@/lib/auth-context";
 import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
 import { clearAddDraft, readAddDraft, writeAddDraft, type AddDraft } from "@/lib/add-draft";
@@ -262,6 +263,13 @@ function AddPage() {
       alive = false;
     };
   }, [uid]);
+
+  // Taken on the diary's first page: read it straight away.
+  useEffect(() => {
+    if (!uid || !draftLoaded) return;
+    const photo = takeHeldPhoto();
+    if (photo) void onPhoto(photo);
+  }, [uid, draftLoaded]);
 
   // Keep it, debounced, on every change.
   useEffect(() => {

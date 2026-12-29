@@ -113,9 +113,14 @@
     "allWines_one": "All {{count}} wine",
     "allWines_other": "All {{count}} wines",
     "firstWine": "Your first wine goes here",
-    "firstHint": "Take a photo of a bottle. I'll read the label and put it on the page.",
+    "firstHint": "Take a photo of a bottle and it's on this page in seconds.",
     "scanBottle": "Scan a bottle",
-    "usePhotos": "Use photos I already have"
+    "usePhotos": "Pick one from my photos",
+    "noBottle": "No bottle near you? There's probably one in your photos.",
+    "atRestaurant": "At a restaurant right now?",
+    "scanList": "Scan the wine list",
+    "untilPicks_one": "Rate 1 more wine and I'll pick from wine lists by your own taste.",
+    "untilPicks_other": "Rate {{count}} more wines and I'll pick from wine lists by your own taste."
   },
   "entry": {
     "metaTitle": "This bottle — Wine Diary",
@@ -540,8 +545,6 @@
       "couldntScore": "Couldn't work out what you'd like. The full list is below.",
       "signInAgain": "Please sign in again to see suggestions.",
       "retry": "Try again",
-      "notEnoughTitle": "I don't know your taste yet",
-      "notEnoughHint": "Rate a few more wines in your diary and I'll be able to suggest things from lists like this.",
       "youWouldLikeThese": "You'd probably like these",
       "basedOnRated_one": "Based on {{count}} wine you've rated",
       "basedOnRated_other": "Based on {{count}} wines you've rated",
@@ -704,6 +707,28 @@
       "tryAgain": "Try again",
       "loadTimeout": "Loading that scan took too long",
       "loadFailed": "Couldn't load that scan"
+    },
+    "mood": {
+      "title": "What do you feel like?",
+      "hint_one": "Rate 1 more wine and I'll pick by your own taste.",
+      "hint_other": "Rate {{count}} more wines and I'll pick by your own taste.",
+      "picks": "I'd go for one of these",
+      "lightRed": "Light red",
+      "boldRed": "Bold red",
+      "crispWhite": "Crisp white",
+      "richWhite": "Rich white",
+      "bubbles": "Bubbles",
+      "rose": "Rosé",
+      "orange": "Orange",
+      "why": {
+        "lightRed": "usually light and easy to drink",
+        "boldRed": "usually on the fuller side",
+        "crispWhite": "usually crisp and fresh",
+        "richWhite": "usually round and rich",
+        "bubbles": "bubbles go with almost anything",
+        "rose": "usually fresh and easy with food",
+        "orange": "a white made like a red, with more grip"
+      }
     }
   },
   "auth": {
