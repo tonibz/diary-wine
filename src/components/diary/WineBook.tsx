@@ -333,7 +333,7 @@ export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; dr
     <div className="flex h-full flex-col overflow-y-auto px-6 pb-6 pt-[72px]">
       <div className="flex items-end gap-5">
         <div className="w-[52%] flex-none">
-          <PastedPhoto id={e.id} src={e.display_photo} alt={t("entry.book.photoOf", { name })} eager />
+          <PastedPhoto id={e.id} src={e.display_photo} label={e.display_label} alt={t("entry.book.photoOf", { name })} eager />
         </div>
         <ul className="min-w-0 flex-1 space-y-2 text-sm leading-tight">
           {facts.map((f, i) => (

@@ -78,6 +78,13 @@
       "when": 1798332783116,
       "tag": "0010_add_orange_wine_type",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798522539072,
+      "tag": "0011_entries_label_photo",
+      "breakpoints": true
     }
   ]
 }

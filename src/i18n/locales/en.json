@@ -209,7 +209,9 @@
       "leaveTitle": "Leave without saving?",
       "leaveBody": "You'll lose your changes.",
       "leaveYes": "Leave",
-      "leaveNo": "Keep editing"
+      "leaveNo": "Keep editing",
+      "showPhoto": "Show the whole photo",
+      "showLabel": "Show just the label"
     }
   },
   "add": {

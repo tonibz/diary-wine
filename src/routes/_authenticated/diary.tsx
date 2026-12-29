@@ -145,7 +145,7 @@ function DiaryCard({ entry: e, eager }: { entry: DiaryEntry; eager: boolean }) {
   return (
     <li className="min-w-0">
       <Link to="/entry/$id" params={{ id: e.id }} className="block">
-        <PastedPhoto id={e.id} src={e.display_photo} alt="" eager={eager} />
+        <PastedPhoto id={e.id} src={e.display_photo} label={e.display_label} alt="" eager={eager} />
         <span className="mt-3 block break-words font-semibold leading-tight">{name}</span>
         {sub && <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{sub}</span>}
         <span className="mt-1.5 block">

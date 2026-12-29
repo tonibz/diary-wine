@@ -71,6 +71,7 @@ import type { LabelPairInput } from "@/lib/label-similarity";
 import { guessedFields, isDoubtful, isUsable } from "@/lib/label-doubt";
 import { isPossibleYear } from "@/lib/wine-year";
 import { takeHeldPhoto } from "@/lib/held-photo";
+import { pasteLabelLater } from "@/lib/label-photo";
 import { useAuth } from "@/lib/auth-context";
 import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
 import { clearAddDraft, readAddDraft, writeAddDraft, type AddDraft } from "@/lib/add-draft";
@@ -639,6 +640,7 @@ function AddPage() {
     // Saved: the kept form has done its job.
     draftClosed.current = true;
     clearAddDraft(window.localStorage, uid);
+    pasteLabelLater(entry.id, photoPath, modelData?.label_outline);
 
     if (recognitionId && modelData) {
       const m = modelData as unknown as Record<string, unknown>;

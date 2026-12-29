@@ -7,6 +7,7 @@ import {
   mergeFieldSources,
 } from "@/lib/field-provenance";
 import { compressImage } from "@/lib/image-compress";
+import { pasteLabelLater } from "@/lib/label-photo";
 import { readPhotoMeta, reverseGeocode } from "@/lib/photo-meta";
 import { getSignedPhotoUrl } from "@/lib/wine-photo";
 import type { RecognitionData } from "@/lib/recognise.functions";
@@ -503,6 +504,7 @@ export function supabaseBulkDb(): BulkSaveDb {
         notes: item.notes.trim() || null,
       });
       if (error) throw error;
+      pasteLabelLater(entryId, item.photoPath, item.modelData?.label_outline);
     },
 
     async logAlias(wineId, draft, uid) {

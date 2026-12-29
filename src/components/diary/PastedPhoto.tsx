@@ -1,20 +1,35 @@
 import { cn } from "@/lib/utils";
-import { tilt } from "@/lib/diary-entries";
+import { tilt, type PastedLabel } from "@/lib/diary-entries";
 
-/** A photo stuck to the page with a white border, or a drawn bottle when there is none. */
+/** The wine's label in its own shape, or its photo with a white border, or a drawn bottle when there is neither. */
 export function PastedPhoto({
   id,
   src,
+  label,
   alt,
   className,
   eager = false,
 }: {
   id: string;
   src: string | null;
+  label?: PastedLabel | null;
   alt: string;
   className?: string;
   eager?: boolean;
 }) {
+  if (label) {
+    return (
+      <img
+        src={label.src}
+        alt={alt}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        draggable={false}
+        className={cn("block w-full bg-muted shadow-pasted", className)}
+        style={{ aspectRatio: label.ratio, transform: `rotate(${tilt(id)}deg)` }}
+      />
+    );
+  }
   if (!src) {
     return (
       <div className={cn("grid aspect-[4/5] w-full place-items-center border border-dashed border-ink-line", className)}>

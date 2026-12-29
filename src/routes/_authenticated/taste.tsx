@@ -115,7 +115,7 @@ function Picture({ taste }: { taste: RatedTaste }) {
           <div className="mt-5 grid grid-cols-2 items-end gap-[26px]">
             {pair.sides.map((s) => (
               <Link key={s.name} to="/search" search={{ q: `${s.name} ${pair.grape}` }} className="block">
-                <PastedPhoto id={s.entry.id} src={s.entry.display_photo} alt="" />
+                <PastedPhoto id={s.entry.id} src={s.entry.display_photo} label={s.entry.display_label} alt="" />
                 <span className="hand hand-sm mt-4 block text-primary">{oneDecimal(s.average)}</span>
                 <span className="mt-1.5 block font-medium leading-tight">{s.name}</span>
                 <span className="mt-0.5 block text-[13px] text-muted-foreground">{wines(s.count)}</span>

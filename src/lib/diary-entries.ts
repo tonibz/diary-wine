@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { countryName } from "@/lib/country-name";
 import type { FieldSources } from "@/lib/field-provenance";
+import { readLabel } from "@/lib/label-ref";
 import { useAsyncData } from "@/lib/use-async-data";
 import { recomputeTasteProfileSafely } from "@/lib/taste-profile";
 import { getSignedPhotoUrls } from "@/lib/wine-photo";
@@ -12,6 +13,7 @@ export type DiaryEntry = {
   id: string;
   created_at: string;
   photo_url: string | null;
+  label_photo: string | null;
   rating: number | null;
   tasted_on: string;
   place: string | null;
@@ -36,12 +38,21 @@ export type DiaryEntry = {
     } | null;
   } | null;
   display_photo: string | null;
+  /** The label cut out of the photo, shown in its place on the diary's pages. */
+  display_label?: PastedLabel | null;
+};
+
+export type PastedLabel = { src: string; ratio: number };
+
+const pastedLabel = (ref: string | null, src: string | null): PastedLabel | null => {
+  const label = readLabel(ref);
+  return label && src ? { src, ratio: label.ratio } : null;
 };
 
 const descending = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
 
 const COLUMNS =
-  "id, created_at, photo_url, rating, tasted_on, place, company, notes, price_paid, price_currency, vintage_row:wine_vintages(id, vintage, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes, field_sources, created_by))";
+  "id, created_at, photo_url, label_photo, rating, tasted_on, place, company, notes, price_paid, price_currency, vintage_row:wine_vintages(id, vintage, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes, field_sources, created_by))";
 
 const newestFirst = (a: DiaryEntry, b: DiaryEntry) =>
   descending(a.tasted_on, b.tasted_on) || descending(a.created_at, b.created_at);
@@ -56,9 +67,13 @@ async function loadDiary(): Promise<DiaryEntry[]> {
   if (error) throw error;
   const rows = (data ?? []) as unknown as DiaryEntry[];
   // Only the diarist's own photo: catalogue labels may belong to someone else.
-  const signed = await getSignedPhotoUrls(rows.map((e) => e.photo_url));
+  const signed = await getSignedPhotoUrls([
+    ...rows.map((e) => e.photo_url),
+    ...rows.map((e) => readLabel(e.label_photo)?.path),
+  ]);
   rows.forEach((e, i) => {
     e.display_photo = signed[i];
+    e.display_label = pastedLabel(e.label_photo, signed[rows.length + i]);
   });
   return rows.sort(newestFirst);
 }
@@ -75,6 +90,8 @@ export async function refreshInDiary(id: string): Promise<void> {
   const row = data as unknown as DiaryEntry;
   const old = before.entries.find((e) => e.id === id);
   row.display_photo = old?.display_photo ?? null;
+  const [label] = await getSignedPhotoUrls([readLabel(row.label_photo)?.path]);
+  row.display_label = pastedLabel(row.label_photo, label);
   last = { ...before, entries: [...before.entries.filter((e) => e.id !== id), row].sort(newestFirst) };
 }
 
@@ -95,7 +112,9 @@ export async function loadWine(id: string): Promise<LooseWine> {
     .single();
   if (error) throw error;
   const row = data as unknown as LooseWine;
-  [row.display_photo] = await getSignedPhotoUrls([row.photo_url]);
+  const [photo, label] = await getSignedPhotoUrls([row.photo_url, readLabel(row.label_photo)?.path]);
+  row.display_photo = photo;
+  row.display_label = pastedLabel(row.label_photo, label);
   return row;
 }
 

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { shownLabel } from "@/lib/label-ref";
 
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string };
 
@@ -41,10 +42,10 @@ export const deleteAccount = createServerFn({ method: "POST" })
       // Anything referenced by their rows, in case it lives outside their folder.
       const { data: entryRows } = await supabaseAdmin
         .from("entries")
-        .select("photo_url, back_photo_url")
+        .select("photo_url, back_photo_url, label_photo")
         .eq("user_id", userId);
       for (const r of entryRows ?? []) {
-        for (const p of [r.photo_url, r.back_photo_url]) {
+        for (const p of [r.photo_url, r.back_photo_url, r.label_photo && shownLabel(r.label_photo)]) {
           if (p && !/^https?:\/\//i.test(p)) paths.add(p);
         }
       }

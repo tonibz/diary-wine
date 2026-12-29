@@ -24,6 +24,7 @@ import { CURRENCY_OPTIONS, localeCurrency } from "@/lib/currency";
 import { dropFromDiary, refreshInDiary } from "@/lib/diary-entries";
 import { markFieldsAsUser } from "@/lib/field-provenance";
 import { compressImage } from "@/lib/image-compress";
+import { hiddenLabel, readLabel, shownLabel } from "@/lib/label-ref";
 import { captureClientError } from "@/lib/sentry-browser";
 import { recomputeTasteProfileSafely } from "@/lib/taste-profile";
 import { errorFields, toError } from "@/lib/to-error";
@@ -38,6 +39,7 @@ type WineKey = (typeof WINE_KEYS)[number];
 type Row = {
   id: string;
   photo_url: string | null;
+  label_photo: string | null;
   back_photo_url: string | null;
   rating: number | null;
   tasted_on: string;
@@ -57,7 +59,7 @@ type Row = {
 };
 
 const SELECT =
-  "id, photo_url, back_photo_url, rating, tasted_on, place, company, notes, status, price_paid, price_currency, price_context, vintage_row:wine_vintages(id, vintage, alcohol_percent, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes, created_by))";
+  "id, photo_url, label_photo, back_photo_url, rating, tasted_on, place, company, notes, status, price_paid, price_currency, price_context, vintage_row:wine_vintages(id, vintage, alcohol_percent, wine:wines(id, name, producer, appellation, region, country, wine_type, grapes, created_by))";
 
 const text = (v: string | number | null | undefined) => (v == null ? "" : String(v));
 
@@ -94,17 +96,21 @@ export function EditWine({ id }: { id: string }) {
       const { data: row, error: readError } = await supabase.from("entries").select(SELECT).eq("id", id).single();
       if (readError) throw readError;
       const entry = row as unknown as Row;
-      const [front, back] = await Promise.all([getSignedPhotoUrl(entry.photo_url), getSignedPhotoUrl(entry.back_photo_url)]);
-      return { entry, front, back };
+      const [front, back, label] = await Promise.all([
+        getSignedPhotoUrl(entry.photo_url),
+        getSignedPhotoUrl(entry.back_photo_url),
+        getSignedPhotoUrl(entry.label_photo && shownLabel(entry.label_photo)),
+      ]);
+      return { entry, front, back, label };
     },
     [id],
   );
   if (loading) return <p className="late p-6 text-center text-muted-foreground">{t("common.loading")}</p>;
   if (error || !data) return <ErrorState onRetry={reload} />;
-  return <EditForm key={data.entry.id} entry={data.entry} front={data.front} back={data.back} />;
+  return <EditForm key={data.entry.id} entry={data.entry} front={data.front} back={data.back} label={data.label} />;
 }
 
-function EditForm({ entry, front, back }: { entry: Row; front: string | null; back: string | null }) {
+function EditForm({ entry, front, back, label }: { entry: Row; front: string | null; back: string | null; label: string | null }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -113,6 +119,7 @@ function EditForm({ entry, front, back }: { entry: Row; front: string | null; ba
   const [vintageId, setVintageId] = useState(entry.vintage_row?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
+  const [labelRef, setLabelRef] = useState(entry.label_photo);
   const leaving = useRef(false);
 
   const wine = entry.vintage_row?.wine ?? null;
@@ -246,6 +253,21 @@ function EditForm({ entry, front, back }: { entry: Row; front: string | null; ba
     }
   }
 
+  /** The cut-out label or the whole photo on this page. Kept as soon as it is chosen. */
+  async function swapPicture() {
+    if (!labelRef) return;
+    const next = readLabel(labelRef) ? hiddenLabel(labelRef) : shownLabel(labelRef);
+    setLabelRef(next);
+    const { error } = await supabase.from("entries").update({ label_photo: next }).eq("id", entry.id);
+    if (error) {
+      setLabelRef(labelRef);
+      failed(error);
+      return;
+    }
+    if (!wish) await refreshInDiary(entry.id);
+  }
+  const cutOut = readLabel(labelRef);
+
   const wineField = (key: Exclude<WineKey, "wine_type">, props?: { required?: boolean }, hint?: string) =>
     fixed(key) ? (
       <Printed label={t(`add.field.${key}`)}>{key === "country" ? countryName(start.country, t) : start[key]}</Printed>
@@ -266,9 +288,16 @@ function EditForm({ entry, front, back }: { entry: Row; front: string | null; ba
 
       <div className="mt-3 flex items-center gap-5">
         <div className="w-[92px] flex-none">
-          <PastedPhoto id={entry.id} src={front} alt="" eager />
+          <PastedPhoto id={entry.id} src={front} label={cutOut && label ? { src: label, ratio: cutOut.ratio } : null} alt="" eager />
         </div>
-        <h1 className="hand hand-md min-w-0 text-balance text-primary">{t("entry.edit.title")}</h1>
+        <div className="min-w-0">
+          <h1 className="hand hand-md text-balance text-primary">{t("entry.edit.title")}</h1>
+          {label && front && (
+            <button type="button" onClick={() => void swapPicture()} className="mt-1 h-11 text-muted-foreground underline underline-offset-4">
+              {t(cutOut ? "entry.edit.showPhoto" : "entry.edit.showLabel")}
+            </button>
+          )}
+        </div>
       </div>
 
       <section className="mt-7 space-y-5">

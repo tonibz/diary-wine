@@ -3,7 +3,7 @@ import { captureClientError } from "./sentry-browser";
 import { toError } from "./to-error";
 
 export const MODEL_VERSION = "orb-1";
-const OPENCV_URL = "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js";
+export const OPENCV_URL = "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js";
 const STOP = new Set("domaine chateau château bodega bodegas tenuta weingut cantina cantine azienda agricola vineyards vineyard winery wines wine estate cellars famille maison vigneti fattoria podere castello the de di del la le les el".split(" "));
 
 function norm(t: string | null | undefined) {

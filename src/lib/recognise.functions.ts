@@ -5,6 +5,7 @@ import { captureServerError } from "@/lib/sentry.server";
 import { promptHash as hashPrompt, strictPrompt } from "./eval-utils";
 import { consumeAiQuota, QUOTA_ERROR_TEXT } from "./ai-quota.server";
 import type { QuotaCode } from "./ai-quota";
+import { jpegSize, OUTLINE_PROMPT, readOutline, type LabelOutline } from "./label-outline";
 
 const Input = z.object({
   photoPath: z.string().min(1),
@@ -25,6 +26,8 @@ export type RecognitionData = {
   alcohol_percent: number | null;
   confidence: number;
   inferred_fields: string[];
+  /** Where the label sits in the front photo, to cut it out for the diary page. Missing in older readings. */
+  label_outline?: LabelOutline | null;
 };
 
 
@@ -124,7 +127,9 @@ export const recogniseLabel = createServerFn({ method: "POST" })
     }
 
     const modelName = MODEL_NAME;
-    const prompt = RECOGNISE_PROMPT;
+    // Without the photo's size the outline could not be read back, so it isn't asked for.
+    const photoSize = jpegSize(new Uint8Array(arrayBuf));
+    const prompt = photoSize ? [RECOGNISE_PROMPT, OUTLINE_PROMPT].join(String.fromCharCode(10, 10)) : RECOGNISE_PROMPT;
     const productionPromptHash = await hashPrompt(prompt);
 
     // Cache key = photo bytes + model + prompt. Every cache step is best-effort:
@@ -204,6 +209,13 @@ export const recogniseLabel = createServerFn({ method: "POST" })
       content.push({ type: "image", source: { type: "base64", media_type: backMedia, data: backB64 } });
     }
     content.push({ type: "text", text: prompt });
+    // Apart from the prompt, whose hash is the key of the readings already made.
+    if (photoSize) {
+      content.push({
+        type: "text",
+        text: `The first photograph is ${photoSize.width} pixels wide and ${photoSize.height} pixels high.`,
+      });
+    }
 
     let raw: unknown = null;
     let parsed: RecognitionData | null = null;
@@ -234,6 +246,7 @@ export const recogniseLabel = createServerFn({ method: "POST" })
         const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
         try {
           parsed = JSON.parse(cleaned);
+          if (parsed) parsed.label_outline = readOutline(parsed.label_outline, photoSize);
         } catch {
           errText = "Model response was not valid JSON";
         }

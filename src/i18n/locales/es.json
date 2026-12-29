@@ -209,7 +209,9 @@
       "leaveTitle": "¿Salir sin guardar?",
       "leaveBody": "Perderás los cambios.",
       "leaveYes": "Salir",
-      "leaveNo": "Seguir editando"
+      "leaveNo": "Seguir editando",
+      "showPhoto": "Ver la foto entera",
+      "showLabel": "Ver solo la etiqueta"
     }
   },
   "add": {

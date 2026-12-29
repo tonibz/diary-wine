@@ -128,6 +128,7 @@ export type Database = {
           company: string | null
           created_at: string
           id: string
+          label_photo: string | null
           notes: string | null
           photo_url: string | null
           place: string | null
@@ -148,6 +149,7 @@ export type Database = {
           company?: string | null
           created_at?: string
           id?: string
+          label_photo?: string | null
           notes?: string | null
           photo_url?: string | null
           place?: string | null
@@ -167,6 +169,7 @@ export type Database = {
           company?: string | null
           created_at?: string
           id?: string
+          label_photo?: string | null
           notes?: string | null
           photo_url?: string | null
           place?: string | null
