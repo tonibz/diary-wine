@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { countryName } from "@/lib/country-name";
 import type { FieldSources } from "@/lib/field-provenance";
+import { formatMonth } from "@/lib/format";
 import { readLabel } from "@/lib/label-ref";
 import { useAsyncData } from "@/lib/use-async-data";
 import { recomputeTasteProfileSafely } from "@/lib/taste-profile";
@@ -149,7 +150,8 @@ export function foldSearch(value: string): string {
     .toLowerCase();
 }
 
-function haystack(e: DiaryEntry, t: TFunction): string {
+/** Everything a wine can be found by: what it is, and when, where and with whom it was had, every time. */
+function haystack(e: DiaryEntry, tastings: DiaryEntry[], t: TFunction): string {
   const wine = e.vintage_row?.wine;
   return foldSearch(
     [
@@ -163,7 +165,7 @@ function haystack(e: DiaryEntry, t: TFunction): string {
       wineTypeLabel(wine?.wine_type),
       ...(wine?.grapes ?? []),
       e.vintage_row?.vintage,
-      e.place,
+      ...tastings.flatMap((x) => [formatMonth(x.tasted_on), x.place, x.company, x.notes]),
     ]
       .filter(Boolean)
       .join(" "),
@@ -173,8 +175,9 @@ function haystack(e: DiaryEntry, t: TFunction): string {
 export type WineHit = { entry: DiaryEntry; times: number };
 
 /**
- * One row per wine and year, showing its latest tasting. Every word has to
- * match somewhere; accents don't matter. Expects entries newest first.
+ * One row per wine and year, showing the last time it was rated, or its latest
+ * tasting. Every word has to match somewhere; accents don't matter. Expects
+ * entries newest first.
  */
 export function searchWines(
   entries: DiaryEntry[],
@@ -182,21 +185,23 @@ export function searchWines(
   t: TFunction,
 ): WineHit[] {
   const words = foldSearch(opts.q).trim().split(/\s+/).filter(Boolean);
-  const hits = new Map<string, WineHit>();
+  const hits = new Map<string, WineHit & { tastings: DiaryEntry[] }>();
   for (const entry of entries) {
     const key = entry.vintage_row?.id ?? entry.id;
     const seen = hits.get(key);
     if (seen) {
       seen.times += 1;
+      seen.tastings.push(entry);
+      if (!seen.entry.rating && entry.rating) seen.entry = entry;
       continue;
     }
-    hits.set(key, { entry, times: 1 });
+    hits.set(key, { entry, times: 1, tastings: [entry] });
   }
-  const rows = [...hits.values()].filter(({ entry }) => {
+  const rows = [...hits.values()].filter(({ entry, tastings }) => {
     if (opts.type && entry.vintage_row?.wine?.wine_type !== opts.type) return false;
     if (opts.good && (entry.rating ?? 0) < 4) return false;
     if (!words.length) return true;
-    const hay = haystack(entry, t);
+    const hay = haystack(entry, tastings, t);
     return words.every((w) => hay.includes(w));
   });
   // Array.sort is stable, so equal ratings stay newest first.

@@ -29,6 +29,13 @@ test("counts each wine of the year once and puts the best liked first", () => {
   expect([year?.country, year?.grape]).toEqual(["Italy", "Nebbiolo"]);
 });
 
+test("a wine had twice counts as the time it was liked most", () => {
+  const again = { ...wine("a", "2026-12-20", null) };
+  const year = yearInWine([again, wine("a", "2026-03-01", 5), wine("b", "2026-02-01", 4), wine("c", "2026-01-01", 4)], 2026);
+  expect(year?.wines).toBe(3);
+  expect(year?.pictures.map((e) => e.rating)).toEqual([5, 4, 4]);
+});
+
 test("nothing to show with too few wines, and no low rated ones on the card", () => {
   expect(yearInWine([wine("a", "2026-12-01", 5), wine("b", "2026-11-01", 5)], 2026)).toBe(null);
   expect(yearInWine([wine("a", "2026-12-01", 1), wine("b", "2026-11-01", 2), wine("c", "2026-10-01", 5)], 2026)).toBe(null);

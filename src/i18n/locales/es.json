@@ -881,7 +881,7 @@
     "found_one": "{{count}} vino",
     "found_other": "{{count}} vinos",
     "nothing": "Nada todavía",
-    "nothingHint": "Prueba con la bodega, la uva o el país.",
+    "nothingHint": "Prueba con la bodega, la uva, el país o el mes.",
     "best": "Mejores primero",
     "newest": "Recientes primero",
     "times_one": "{{count}} vez",

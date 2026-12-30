@@ -15,12 +15,16 @@ const TOP = 500;
 const BOTTOM = 1470;
 
 async function picture(src: string): Promise<ImageBitmap | null> {
-  try {
-    const res = await fetch(src);
-    return res.ok ? await createImageBitmap(await res.blob()) : null;
-  } catch {
-    return null;
+  // The copy the page kept for showing may not be one it is allowed to draw with: then ask for a fresh one.
+  for (const cache of ["default", "reload"] as const) {
+    try {
+      const res = await fetch(src, { cache });
+      if (res.ok) return await createImageBitmap(await res.blob());
+    } catch {
+      /* the next way, or no picture */
+    }
   }
+  return null;
 }
 
 async function paper(): Promise<HTMLImageElement | null> {

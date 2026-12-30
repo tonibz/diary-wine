@@ -46,3 +46,4 @@
 - [x] The year in wine as a picture to share, in December and January.
 - [x] Share one wine as a picture from its page.
 - [x] You had this: shown as soon as the label is read. No Google button inside Instagram.
+- [x] Search by month, place, company and notes.

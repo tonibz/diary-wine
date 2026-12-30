@@ -23,14 +23,16 @@ export type YearInWine = {
 
 /** One year of the diary, or null when there is too little to show. Expects entries newest first. */
 export function yearInWine(entries: DiaryEntry[], year: number): YearInWine | null {
-  const seen = new Set<string>();
   const ofYear = entries.filter((e) => e.tasted_on.startsWith(`${year}-`));
-  const wines = ofYear.filter((e) => {
+  // Had more than once: the time they liked it most stands for it, as long as it has a picture.
+  const best = new Map<string, DiaryEntry>();
+  const worth = (e: DiaryEntry) => (e.display_label || e.display_photo ? 10 : 0) + (e.rating ?? 0);
+  for (const e of ofYear) {
     const key = e.vintage_row?.id ?? e.id;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const kept = best.get(key);
+    if (!kept || worth(e) > worth(kept)) best.set(key, e);
+  }
+  const wines = [...best.values()];
   // The ones they liked. Someone who rates low, or not at all, still gets a card.
   const shown = wines.filter((e) => e.display_label || e.display_photo);
   const liked = shown.filter((e) => (e.rating ?? 0) >= 4);
