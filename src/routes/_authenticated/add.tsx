@@ -72,6 +72,7 @@ import { guessedFields, isDoubtful, isUsable } from "@/lib/label-doubt";
 import { isPossibleYear } from "@/lib/wine-year";
 import { takeHeldPhoto } from "@/lib/held-photo";
 import { pasteLabelLater } from "@/lib/label-photo";
+import { lastTasting, type LastTasting } from "@/lib/last-tasting";
 import { useAuth } from "@/lib/auth-context";
 import { isQuotaBlock, quotaMessageKey } from "@/lib/ai-quota";
 import { clearAddDraft, readAddDraft, writeAddDraft, type AddDraft } from "@/lib/add-draft";
@@ -798,6 +799,24 @@ function AddPage() {
     }
   }
 
+  // The bottle in their hand may already be in the diary: say so now, not after saving it again.
+  const [hadIt, setHadIt] = useState<LastTasting | null>(null);
+  const readName = modelData?.name ?? "";
+  const readProducer = modelData?.producer ?? null;
+  useEffect(() => {
+    setHadIt(null);
+    if (!uid || !readName) return;
+    let gone = false;
+    lastTasting(readName, readProducer, uid)
+      .then((last) => {
+        if (!gone) setHadIt(last);
+      })
+      .catch((e) => captureClientError(toError(e), { area: "add.lastTasting", ...errorFields(e) }));
+    return () => {
+      gone = true;
+    };
+  }, [uid, readName, readProducer]);
+
   // Four moments of one screen: nothing yet, reading, "is this the one?", and the full form.
   const reading = recognising && !formOpen;
   const reviewing = !!modelData && !recognising && !formOpen;
@@ -879,7 +898,21 @@ function AddPage() {
           <div className="mx-auto mt-7 w-[186px]">
             <PastedPhoto id={photoPath ?? "new"} src={photoDisplayUrl} alt={t("add.photo.labelAlt")} eager />
           </div>
-          <dl className="mt-7">
+          {hadIt && (
+            <div className="late mt-7" role="status">
+              <p className="hand hand-sm text-balance text-primary">
+                {hadIt.vintage && String(hadIt.vintage) !== bottle.vintage
+                  ? t("add.review.hadYear", { year: hadIt.vintage, date: formatDate(hadIt.tasted_on) })
+                  : t("add.review.hadThis", { date: formatDate(hadIt.tasted_on) })}
+              </p>
+              {!!hadIt.rating && (
+                <span className="mt-2 block">
+                  <StarRating value={hadIt.rating} size={21} />
+                </span>
+              )}
+            </div>
+          )}
+          <dl className={hadIt ? "mt-4" : "mt-7"}>
             {facts.map((f, i) => (
               <div
                 key={f.label}

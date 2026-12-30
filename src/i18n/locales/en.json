@@ -337,7 +337,9 @@
       "change": "Change or add something",
       "paste": "Paste it in my diary",
       "notThis": "Not this one",
-      "byHand": "Write it by hand"
+      "byHand": "Write it by hand",
+      "hadThis": "You had this on {{date}}",
+      "hadYear": "You had the {{year}} on {{date}}"
     }
   },
   "bulk": {
@@ -770,7 +772,8 @@
     },
     "privacyLink": "Privacy policy",
     "startTitle": "Start your diary",
-    "backTitle": "Good to see you again"
+    "backTitle": "Good to see you again",
+    "insideApp": "Google sign-in doesn't work inside {{app}}. Use your email here, or open diary.wine in your phone's browser."
   },
   "errorState": {
     "title": "Couldn't load this",

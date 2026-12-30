@@ -337,7 +337,9 @@
       "change": "Cambiar o añadir algo",
       "paste": "Pegarlo en mi diario",
       "notThis": "No es este",
-      "byHand": "Escribirlo a mano"
+      "byHand": "Escribirlo a mano",
+      "hadThis": "Lo tomaste el {{date}}",
+      "hadYear": "Tomaste el de {{year}} el {{date}}"
     }
   },
   "bulk": {
@@ -770,7 +772,8 @@
     },
     "privacyLink": "Política de privacidad",
     "startTitle": "Empieza tu diario",
-    "backTitle": "Me alegro de verte"
+    "backTitle": "Me alegro de verte",
+    "insideApp": "Entrar con Google no funciona dentro de {{app}}. Usa tu correo aquí o abre diary.wine en el navegador del móvil."
   },
   "errorState": {
     "title": "No he podido cargar esto",

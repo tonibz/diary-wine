@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { i18next } from "@/i18n";
 import { useLanguage } from "@/lib/language";
 import { validateAuthSearch } from "@/lib/auth-search";
+import { inAppBrowser } from "@/lib/in-app-browser";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
@@ -85,6 +86,9 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState<null | "google" | "apple" | "password" | "magic">(null);
+  // Known only on the device: the server doesn't draw it.
+  const [insideApp, setInsideApp] = useState<string | null>(null);
+  useEffect(() => setInsideApp(inAppBrowser(navigator.userAgent)), []);
   const navigate = useNavigate();
   // Computed lazily: this route is server-rendered, so `window` is absent at render.
   const returnTo = () => (next ? `${window.location.origin}${next}` : window.location.origin);
@@ -172,15 +176,19 @@ function AuthPage() {
         </div>
 
         <div className="space-y-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-[3.25rem] w-full border-foreground text-base font-semibold"
-            disabled={busy !== null}
-            onClick={() => withProvider("google")}
-          >
-            {busy === "google" ? "…" : t("auth.continueWithGoogle")}
-          </Button>
+          {insideApp ? (
+            <p>{t("auth.insideApp", { app: insideApp })}</p>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-[3.25rem] w-full border-foreground text-base font-semibold"
+              disabled={busy !== null}
+              onClick={() => withProvider("google")}
+            >
+              {busy === "google" ? "…" : t("auth.continueWithGoogle")}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
