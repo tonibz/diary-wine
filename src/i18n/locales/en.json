@@ -193,7 +193,10 @@
       "addNote": "Write something",
       "with": "with {{name}}",
       "photoOf": "Photo of {{name}}",
-      "notSaved": "That didn't save. Try again."
+      "notSaved": "That didn't save. Try again.",
+      "shareWine": "Share {{name}} as a picture",
+      "shareReady": "Your picture is ready. Tap Share again.",
+      "notShared": "The picture couldn't be made. Try again."
     },
     "edit": {
       "title": "Edit this page",

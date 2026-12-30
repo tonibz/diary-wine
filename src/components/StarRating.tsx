@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
-const BOWL =
+export const BOWL =
   "M1.7 4.6 10.3 4.3C10.2 7.3 8.5 9.1 6 9.2 3.6 9 1.9 7.5 1.7 4.6Z";
-const LINES =
+export const LINES =
   "M2.2 1.2C1 5.5 2.2 9.1 6 9.3 9.8 9.1 11 5.4 9.7 1.1M6 9.3 5.9 15.5M3 15.7 9.2 15.5";
 
 function Glass({ full, width }: { full: boolean; width: number }) {

@@ -44,3 +44,4 @@
 - [x] Link preview image, tab icon and home-screen icon.
 - [x] Labels cut out of the photo on the diary's pages, with the photo one tap away.
 - [x] The year in wine as a picture to share, in December and January.
+- [x] Share one wine as a picture from its page.

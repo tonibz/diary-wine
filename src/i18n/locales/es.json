@@ -193,7 +193,10 @@
       "addNote": "Escribe algo",
       "with": "con {{name}}",
       "photoOf": "Foto de {{name}}",
-      "notSaved": "No se ha guardado. Prueba otra vez."
+      "notSaved": "No se ha guardado. Prueba otra vez.",
+      "shareWine": "Compartir {{name}} en una imagen",
+      "shareReady": "Tu imagen está lista. Toca Compartir otra vez.",
+      "notShared": "No se ha podido crear la imagen. Inténtalo otra vez."
     },
     "edit": {
       "title": "Editar esta página",

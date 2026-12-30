@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { StarRating } from "@/components/StarRating";
 import { PastedPhoto } from "@/components/diary/PastedPhoto";
+import { ShareWine } from "@/components/diary/ShareWine";
 import { useAuth } from "@/lib/auth-context";
 import { countryName } from "@/lib/country-name";
 import { saveRating, useDiary, type DiaryEntry } from "@/lib/diary-entries";
@@ -350,7 +351,12 @@ export function WinePage({ entry: e, drawing, waiting }: { entry: DiaryEntry; dr
         </ul>
       </div>
       <h1 className={cn("hand mt-8 break-words text-balance text-primary", name.length > 24 ? "hand-md" : "hand-lg")}>{name}</h1>
-      {!waiting && <PageRating entry={e} />}
+      {!waiting && (
+        <div className="flex flex-wrap items-end justify-between gap-x-3">
+          <PageRating entry={e} />
+          <ShareWine entry={e} name={name} />
+        </div>
+      )}
       {e.notes ? (
         <p className="hand hand-sm mt-5 whitespace-pre-wrap break-words">{e.notes}</p>
       ) : (

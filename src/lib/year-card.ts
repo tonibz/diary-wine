@@ -1,3 +1,4 @@
+import { BOWL, LINES } from "@/components/StarRating";
 import { tilt, type DiaryEntry } from "@/lib/diary-entries";
 
 const WIDTH = 1080;
@@ -84,29 +85,98 @@ function places(count: number): Array<[number, number, number, number]> {
   });
 }
 
-/** A picture in the shape of a phone story, drawn on this device. */
-export async function drawYearCard(card: { title: string[]; lines: string[]; wines: DiaryEntry[] }): Promise<Blob> {
+/** An empty page in the shape of a phone story, with the pictures and the handwriting ready to use. */
+async function page(sources: Array<string | null>, writing: string) {
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is unavailable");
-  const [texture, ...images] = await Promise.all([
+  const [texture, images] = await Promise.all([
     paper(),
-    ...card.wines.map((e) => picture(e.display_label?.src ?? e.display_photo ?? "")),
-    document.fonts.load(`100px ${HAND}`, card.title.join("")).then(() => null),
-    document.fonts.load(`600 40px ${TEXT}`).then(() => null),
+    Promise.all(sources.map((src) => (src ? picture(src) : null))),
+    document.fonts.load(`100px ${HAND}`, writing),
+    document.fonts.load(`600 40px ${TEXT}`),
   ]);
 
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   if (texture) {
-    const pattern = ctx.createPattern(texture as HTMLImageElement, "repeat");
+    const pattern = ctx.createPattern(texture, "repeat");
     if (pattern) {
       ctx.fillStyle = pattern;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
   }
+  return { ctx, images };
+}
+
+/** Signs the page and turns it into a file. */
+function finish(ctx: CanvasRenderingContext2D): Promise<Blob> {
+  ctx.fillStyle = WINE;
+  write(ctx, "diary.wine", 84, 1838, 40, TEXT, 600);
+  return new Promise<Blob>((resolve, reject) =>
+    ctx.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The card could not be made"))), "image/jpeg", 0.92),
+  );
+}
+
+const sourceOf = (e: DiaryEntry) => e.display_label?.src ?? e.display_photo;
+
+/** One wine: its picture, its name and the glasses it got. */
+export async function drawWineCard(entry: DiaryEntry, name: string, sub: string): Promise<Blob> {
+  const { ctx, images } = await page([sourceOf(entry)], name);
+  const img = images[0];
+  if (img) {
+    stick(ctx, img, entry, 190, 170, 700, 960);
+    img.close();
+  }
+
+  // As big as it can be in two lines.
+  const width = WIDTH - 168;
+  let size = 124;
+  let lines: string[] = [];
+  do {
+    size -= 6;
+    ctx.font = `400 ${size}px ${HAND}`;
+    lines = [];
+    for (const word of name.split(" ")) {
+      const longer = [lines.at(-1), word].filter(Boolean).join(" ");
+      if (lines.length && ctx.measureText(longer).width <= width) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+  } while (size > 52 && (lines.length > 2 || lines.some((line) => ctx.measureText(line).width > width)));
+  ctx.fillStyle = WINE;
+  let y = 1210 + size * 0.9;
+  for (const line of lines.slice(0, 3)) {
+    ctx.fillText(line, 84, y);
+    y += size * 1.25;
+  }
+  y += 60 - size * 0.75;
+  ctx.fillStyle = INK;
+  if (sub) {
+    write(ctx, sub, 84, y, 42, TEXT);
+    y += 46;
+  }
+  if (entry.rating) {
+    ctx.fillStyle = WINE;
+    ctx.strokeStyle = WINE;
+    ctx.lineWidth = 0.7;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 5; i++) {
+      ctx.save();
+      ctx.translate(84 + i * 88, y);
+      ctx.scale(5.6, 5.6);
+      if (i < entry.rating) ctx.fill(new Path2D(BOWL));
+      ctx.stroke(new Path2D(LINES));
+      ctx.restore();
+    }
+  }
+  return await finish(ctx);
+}
+
+/** The year: a handful of wines and what they add up to. */
+export async function drawYearCard(card: { title: string[]; lines: string[]; wines: DiaryEntry[] }): Promise<Blob> {
+  const { ctx, images } = await page(card.wines.map(sourceOf), card.title.join(""));
 
   ctx.save();
   ctx.translate(84, 268);
@@ -122,7 +192,7 @@ export async function drawYearCard(card: { title: string[]; lines: string[]; win
   ctx.restore();
 
   const stuck = card.wines.flatMap((entry, i) => {
-    const img = images[i] as ImageBitmap | null;
+    const img = images[i];
     return img ? [{ entry, img }] : [];
   });
   if (!stuck.length) throw new Error("No picture could be loaded");
@@ -131,10 +201,5 @@ export async function drawYearCard(card: { title: string[]; lines: string[]; win
 
   ctx.fillStyle = INK;
   card.lines.forEach((line, i) => write(ctx, line, 84, 1572 + i * 76, 56, HAND));
-  ctx.fillStyle = WINE;
-  write(ctx, "diary.wine", 84, 1838, 40, TEXT, 600);
-
-  return await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The card could not be made"))), "image/jpeg", 0.92),
-  );
+  return await finish(ctx);
 }
