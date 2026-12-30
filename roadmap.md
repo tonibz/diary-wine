@@ -43,3 +43,4 @@
 - [x] First minute: camera in one tap, photo library and wine list as other ways in, and picks by style until five wines are rated.
 - [x] Link preview image, tab icon and home-screen icon.
 - [x] Labels cut out of the photo on the diary's pages, with the photo one tap away.
+- [x] The year in wine as a picture to share, in December and January.

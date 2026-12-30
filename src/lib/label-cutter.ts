@@ -240,22 +240,29 @@ export function cutLabel(cv, img, outline) {
       if (!sure()) grab(base.map((v, i) => (d[i] < 30 && v === 2 ? 3 : v)), r);
     }
 
-    // --- a cut that stops half way: slide the top up to the other strong edges
+    // --- a cut that stops half way: slide the top up, or the bottom down, to the other strong edges
     for (const c of [...cand].sort((p, q) => q.score - p.score).slice(0, 4)) {
       if (c.glass < 18) continue;
-      const [tl, tr, br, bl] = c.f.c, X = line(60, 0.06, 0.94).map((t) => tl[0] + (tr[0] - tl[0]) * t), Y = X.map((x) => val(c.f.pt, x));
-      const n = Math.trunc(Math.min(1.8 * c.W, gh)), I = new Float32Array(n);
-      for (let k = 0; k < n; k++) I[k] = mean(X.map((x, i) => (diff(px(x, Y[i] - k - 4), px(x, Y[i] - k + 4)) > 12 ? 1 : 0)));
-      const peaks = [];
-      for (let k = 8; k < n - 1 && peaks.length < 5; k++) if (I[k] > 0.55 && I[k] === Math.max(...I.slice(Math.max(0, k - 9), k + 10))) peaks.push(k);
-      for (const k of peaks) {
-        const pt = [...c.f.pt], mv = (a, q) => [a[0] + ((a[0] - q[0]) / Math.max(1, Math.abs(a[1] - q[1]))) * k, a[1] - k];
-        pt[2] -= k;
-        const L = mv(tl, bl), R = mv(tr, br);
-        pt[2] += (L[1] - val(pt, L[0]) + R[1] - val(pt, R[0])) / 2;
-        L[1] = val(pt, L[0]);
-        R[1] = val(pt, R[0]);
-        rate({ c: [L, R, br, bl], pt, pb: c.f.pb, inl: c.f.inl }, null, c.same * 0.98);
+      const [tl, tr, br, bl] = c.f.c;
+      // Down only for a band of another colour: bottle glass above, but not below, and below once moved.
+      for (const way of c.glass > 40 ? [-1, 1] : [-1]) {
+        const [l, r, ol, or] = way < 0 ? [tl, tr, bl, br] : [bl, br, tl, tr], edge = way < 0 ? c.f.pt : c.f.pb;
+        const X = line(60, 0.06, 0.94).map((t) => l[0] + (r[0] - l[0]) * t), Y = X.map((x) => val(edge, x));
+        const n = Math.trunc(Math.min(1.8 * c.W, gh)), I = new Float32Array(n);
+        for (let k = 0; k < n; k++) I[k] = mean(X.map((x, i) => (diff(px(x, Y[i] + way * k - 4), px(x, Y[i] + way * k + 4)) > 12 ? 1 : 0)));
+        const peaks = [];
+        for (let k = 8; k < n - 1 && peaks.length < 5; k++) if (I[k] > 0.55 && I[k] === Math.max(...I.slice(Math.max(0, k - 9), k + 10))) peaks.push(k);
+        for (const k of peaks) {
+          const moved = [...edge], mv = (a, q) => [a[0] + ((a[0] - q[0]) / Math.max(1, Math.abs(a[1] - q[1]))) * k, a[1] + way * k];
+          moved[2] += way * k;
+          const L = mv(l, ol), R = mv(r, or);
+          moved[2] += (L[1] - val(moved, L[0]) + R[1] - val(moved, R[0])) / 2;
+          L[1] = val(moved, L[0]);
+          R[1] = val(moved, R[0]);
+          const before = cand.length;
+          rate(way < 0 ? { c: [L, R, br, bl], pt: moved, pb: c.f.pb, inl: c.f.inl } : { c: [tl, tr, R, L], pt: c.f.pt, pb: moved, inl: c.f.inl }, null, c.same * 0.98);
+          if (way > 0 && cand.length > before && cand[cand.length - 1].glass > 14) cand.pop();
+        }
       }
     }
     if (!cand.length) return { score: 0 };

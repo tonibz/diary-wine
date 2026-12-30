@@ -886,5 +886,22 @@
     "restaurant": "At a restaurant",
     "toTry": "To try",
     "whatToOrder": "What to order"
+  },
+  "year": {
+    "metaTitle": "My year in wine | Wine Diary",
+    "title": "Your {{year}} in wine",
+    "alt": "Your {{year}} in wine, as a picture with some of the wines you liked",
+    "tooFew": "Add a few more wines from this year and your picture will be here.",
+    "share": "Share",
+    "save": "Save the picture",
+    "others": "Show other wines",
+    "card": {
+      "title1": "My {{year}}",
+      "title2": "in wine",
+      "wines_one": "{{count}} wine",
+      "wines_other": "{{count}} wines",
+      "country": "Mostly from {{country}}",
+      "grape": "Favourite grape: {{grape}}"
+    }
   }
 }

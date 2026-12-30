@@ -9,6 +9,7 @@ import { useDiary, wineSubtitle, type DiaryEntry } from "@/lib/diary-entries";
 import { formatDate, formatMonth, toDate } from "@/lib/format";
 import { holdPhoto } from "@/lib/held-photo";
 import { MIN_RATED_FOR_SUGGESTIONS } from "@/lib/menu-recommend";
+import { isYearSeason, yearInWine, yearOnShow } from "@/lib/year-in-wine";
 import { i18next } from "@/i18n";
 
 /** The page shows the latest pages of the diary; everything else is one tap away in search. */
@@ -58,6 +59,12 @@ function DiaryPage() {
     };
   }, [entries]);
 
+  /** Only around New Year, and only with enough wines to fill the picture. */
+  const year = useMemo(() => {
+    const now = new Date();
+    return entries && isYearSeason(now) ? (yearInWine(entries, yearOnShow(now))?.year ?? null) : null;
+  }, [entries]);
+
   if (error) {
     return (
       <div className="px-6 pt-14">
@@ -97,6 +104,11 @@ function DiaryPage() {
         <Search size={17} strokeWidth={1.6} className="text-foreground" aria-hidden />
         {t("diary.searchShort")}
       </Link>
+      {year && (
+        <Link to="/year" className="hand hand-sm mx-6 mt-5 inline-block py-2 text-primary underline decoration-1 underline-offset-8">
+          {t("year.title", { year })}
+        </Link>
+      )}
 
       {months.map((m, i) => (
         <section key={m.key} className="px-6 pt-8">

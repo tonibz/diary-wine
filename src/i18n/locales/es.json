@@ -886,5 +886,22 @@
     "restaurant": "Restaurante",
     "toTry": "Por probar",
     "whatToOrder": "Qué pedir"
+  },
+  "year": {
+    "metaTitle": "Mi año en vinos | Wine Diary",
+    "title": "Tu {{year}} en vinos",
+    "alt": "Tu {{year}} en vinos, en una imagen con algunos de los que te gustaron",
+    "tooFew": "Añade algunos vinos más de este año y aquí tendrás tu imagen.",
+    "share": "Compartir",
+    "save": "Guardar la imagen",
+    "others": "Ver otros vinos",
+    "card": {
+      "title1": "Mi {{year}}",
+      "title2": "en vinos",
+      "wines_one": "{{count}} vino",
+      "wines_other": "{{count}} vinos",
+      "country": "Sobre todo de {{country}}",
+      "grape": "Mi uva favorita: {{grape}}"
+    }
   }
 }

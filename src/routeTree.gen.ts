@@ -24,6 +24,7 @@ import { Route as AuthenticatedSearchRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTasteRouteImport } from './routes/_authenticated/taste'
 import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
+import { Route as AuthenticatedYearRouteImport } from './routes/_authenticated/year'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedDevEvalRouteImport } from './routes/_authenticated/dev.eval'
@@ -109,6 +110,11 @@ const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
   path: '/wishlist',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedYearRoute = AuthenticatedYearRouteImport.update({
+  id: '/year',
+  path: '/year',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/taste': typeof AuthenticatedTasteRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
+  '/year': typeof AuthenticatedYearRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/dev/eval': typeof AuthenticatedDevEvalRoute
@@ -191,6 +198,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/taste': typeof AuthenticatedTasteRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
+  '/year': typeof AuthenticatedYearRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/dev/eval': typeof AuthenticatedDevEvalRoute
@@ -217,6 +225,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/taste': typeof AuthenticatedTasteRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
+  '/_authenticated/year': typeof AuthenticatedYearRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/dev/eval': typeof AuthenticatedDevEvalRoute
@@ -243,6 +252,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/taste'
     | '/wishlist'
+    | '/year'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/dev/eval'
@@ -267,6 +277,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/taste'
     | '/wishlist'
+    | '/year'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/dev/eval'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/taste'
     | '/_authenticated/wishlist'
+    | '/_authenticated/year'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/dev/eval'
@@ -421,6 +433,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWishlistRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/year': {
+      id: '/_authenticated/year'
+      path: '/year'
+      fullPath: '/year'
+      preLoaderRoute: typeof AuthenticatedYearRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -489,6 +508,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTasteRoute: typeof AuthenticatedTasteRoute
   AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
+  AuthenticatedYearRoute: typeof AuthenticatedYearRoute
   AuthenticatedDevEvalRoute: typeof AuthenticatedDevEvalRoute
   AuthenticatedDevFotosRoute: typeof AuthenticatedDevFotosRoute
   AuthenticatedDevSimilitudRoute: typeof AuthenticatedDevSimilitudRoute
@@ -506,6 +526,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTasteRoute: AuthenticatedTasteRoute,
   AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
+  AuthenticatedYearRoute: AuthenticatedYearRoute,
   AuthenticatedDevEvalRoute: AuthenticatedDevEvalRoute,
   AuthenticatedDevFotosRoute: AuthenticatedDevFotosRoute,
   AuthenticatedDevSimilitudRoute: AuthenticatedDevSimilitudRoute,
